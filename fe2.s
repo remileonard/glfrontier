@@ -23729,7 +23729,11 @@ L4275e:
 		jsr	A5_UISetIconPositions(a5)
 		tst.b	A6_opt_contin_music(a6)
 		bne.s	l427ce
-		jsr	A5_StopMusic(a5)
+		* The music of the intro. Like on the Amiga, it has a tune of its
+		* own: 29 seconds of opening, then the main theme from the moment
+		* the logo shows.
+		moveq	#8,d0
+		jsr	A5_StartMusic(a5)
 	l427ce:	move.w	A6_optdetail1(a6),-(a7)
 		tst.w	A6_optdetail1(a6)
 		bpl.s	L427dc_IntroLoop
@@ -44440,6 +44444,9 @@ L67660:
 		jsr	A5_RedrawMouse2(a5)
 		jsr	A5_RedrawMouse(a5)
 		jsr	A5_RedrawMouse2(a5)
+		* again from the start, with the intro
+		moveq	#8,d0
+		jsr	A5_StartMusic(a5)
 		bset	#$5,598(a6)
 		bra.w	L659f4
 
@@ -44470,6 +44477,12 @@ L677e6_PutStartScr:
 		*cmpi.l	#$4b3ea,d0
 		cmpi.l	#$3f0ea,d0
 		bcs.s	l677c6
+		
+		* Without that tune (music/08.ogg), start the main theme here, as
+		* the ST did. But only here: it may be shorter than the intro, and
+		* must not start again before the end.
+		cmpi.l	#$6f8ea,d0
+		bcc.s	l677e8
 		
 		hcall	#Call_IsMusicPlaying
 		tst.w	d0
