@@ -903,10 +903,6 @@ static void Call_Fopendir()
 	poodir = opendir(name);
 	if (poodir)
 	{
-		struct dirent *dent;
-		/* skip '.' and '..' */
-		dent = readdir(poodir);
-		dent = readdir(poodir);
 		SetReg(REG_D0, 0);
 	}
 	else
@@ -930,7 +926,12 @@ static void Call_Freaddir()
 	/* filename into buffer (a0), attributes d2, len d1 */
 	char full_path_shit[1024 + 1 + 256];
 	struct stat _stat;
-	struct dirent *dent = readdir(poodir);
+	struct dirent *dent;
+
+	/* skip '.' and '..', which can come anywhere */
+	do {
+		dent = readdir(poodir);
+	} while (dent && (!strcmp(dent->d_name, ".") || !strcmp(dent->d_name, "..")));
 	if (dent == NULL)
 	{
 		SetReg(REG_D0, -1);
