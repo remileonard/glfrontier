@@ -20,6 +20,7 @@ typedef void (*_GLUfuncptr)();
 #include "main.h"
 #include "../m68000.h"
 #include "screen.h"
+#include "input.h"
 #include "planet.h"
 
 unsigned long VideoBase;                        /* Base address in ST Ram for screen(read on each VBL) */
@@ -37,7 +38,8 @@ unsigned int CtrlRGBPalette[16];
 unsigned long logscreen, logscreen2, physcreen, physcreen2;
 
 
-static SDL_Surface *sdlscrn;                             /* The SDL screen surface */
+SDL_Window *sdl_window;
+static SDL_GLContext gl_context;
 BOOL bGrabMouse = FALSE;                          /* Grab the mouse cursor in the window */
 BOOL bInFullScreen = FALSE;
 
@@ -64,6 +66,10 @@ float hack;
 */
 int screen_w = 640;
 int screen_h = 480;
+int screen_x = 0;
+int screen_y = 0;
+/* size of the window when not fullscreen */
+static int window_w, window_h;
 #define GLERR { printf ("GL: %s\n", gluErrorString (glGetError ()));}
 
 #ifndef CALLBACK
@@ -85,12 +91,12 @@ void CALLBACK combineCallback(GLdouble coords[3],
 static void set_main_viewport ()
 {
 	int ctrl_h = 32*screen_h/200;
-	glViewport (0, ctrl_h, screen_w, screen_h - ctrl_h);
+	glViewport (screen_x, screen_y + ctrl_h, screen_w, screen_h - ctrl_h);
 }
 
 static void set_ctrl_viewport ()
 {
-	glViewport (0, 0, screen_w, screen_h);
+	glViewport (screen_x, screen_y, screen_w, screen_h);
 }
 
 /*
@@ -116,44 +122,27 @@ static void set_ctrl_viewport ()
 #define GL_NEAR_PLANE	1.0f
 #define GL_FAR_PLANE	10000000000.0f
 
-static void change_vidmode ()
+/* What depends on the size of the picture */
+void Screen_Resize (int w, int h)
 {
-	const SDL_VideoInfo *info = NULL;
-	int modes;
-
-	/* On some platforms (Windows, macOS) SDL 1.2 creates a new GL context
-	 * on every SDL_SetVideoMode - when the window is resized or goes
-	 * fullscreen - and every texture of the old one is gone. Release ours
-	 * while that context is still current. */
-	if (screen_tex) {
-		glDeleteTextures (1, &screen_tex);
-		screen_tex = 0;
+	if (bInFullScreen) {
+		/* keep the shape the window had */
+		if (w * window_h > h * window_w) {
+			screen_h = h;
+			screen_w = h * window_w / window_h;
+		} else {
+			screen_w = w;
+			screen_h = w * window_h / window_w;
+		}
+	} else {
+		screen_w = window_w = w;
+		screen_h = window_h = h;
 	}
+	screen_x = (w - screen_w) / 2;
+	screen_y = (h - screen_h) / 2;
 
-	info = SDL_GetVideoInfo ();
-
-	assert (info != NULL);
-
-	SDL_GL_SetAttribute (SDL_GL_DOUBLEBUFFER, 1);
-	/* planets are put together in the stencil buffer, see Nu_DrawPlanet */
-	SDL_GL_SetAttribute (SDL_GL_STENCIL_SIZE, 8);
-	/* No depth buffer is requested: the 3D view is drawn with a pure
-	 * painter's algorithm, exactly like the software renderer. See
-	 * draw_3dview. */
-	
-	modes = SDL_OPENGL | SDL_ANYFORMAT | SDL_RESIZABLE | (bInFullScreen ? SDL_FULLSCREEN : 0);
-	
-	if ((sdlscrn = SDL_SetVideoMode (screen_w, screen_h,
-				info->vfmt->BitsPerPixel, modes)) == 0) {
-		fprintf (stderr, "Video mode set failed: %s\n", SDL_GetError ());
-		SDL_Quit ();
-		exit (-1);
-	}
-
-	glDisable (GL_CULL_FACE);
-	glShadeModel (GL_FLAT);
-	glDisable (GL_DEPTH_TEST);
-	glClearColor (0, 0, 0, 0);
+	glScissor (screen_x, screen_y, screen_w, screen_h);
+	glEnable (GL_SCISSOR_TEST);
 
 	glMatrixMode (GL_PROJECTION);
 	glLoadIdentity ();
@@ -168,6 +157,40 @@ static void change_vidmode ()
 		float aspect = (float) screen_w / (float) (screen_h - ctrl_h);
 		gluPerspective (36.5f, aspect, GL_NEAR_PLANE, GL_FAR_PLANE);
 	}
+	glMatrixMode (GL_MODELVIEW);
+}
+
+static void create_window ()
+{
+	SDL_GL_SetAttribute (SDL_GL_DOUBLEBUFFER, 1);
+	/* planets are put together in the stencil buffer, see Nu_DrawPlanet */
+	SDL_GL_SetAttribute (SDL_GL_STENCIL_SIZE, 8);
+	/* No depth buffer is needed: the 3D view is drawn with a pure
+	 * painter's algorithm, exactly like the software renderer. See
+	 * draw_3dview. */
+	SDL_GL_SetAttribute (SDL_GL_DEPTH_SIZE, 0);
+
+	sdl_window = SDL_CreateWindow (PROG_NAME,
+			SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+			screen_w, screen_h, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+	if (sdl_window) gl_context = SDL_GL_CreateContext (sdl_window);
+	if (!gl_context) {
+		fprintf (stderr, "Cannot open the window: %s\n", SDL_GetError ());
+		SDL_Quit ();
+		exit (-1);
+	}
+	SDL_SetWindowMinimumSize (sdl_window, 320, 200);
+	/* the game paces itself on its 50Hz timer */
+	SDL_GL_SetSwapInterval (0);
+
+	glDisable (GL_CULL_FACE);
+	glShadeModel (GL_FLAT);
+	glDisable (GL_DEPTH_TEST);
+	glClearColor (0, 0, 0, 0);
+
+	/* the window manager may not have given the size asked for */
+	SDL_GetWindowSize (sdl_window, &screen_w, &screen_h);
+	Screen_Resize (screen_w, screen_h);
 
 	glEnable (GL_TEXTURE_2D);
 	glGenTextures (1, &screen_tex);
@@ -190,11 +213,7 @@ static void change_vidmode ()
 
 void Screen_Init(void)
 {
-	change_vidmode ();
-
-	/* called again on every window resize: the GLU objects do not depend
-	 * on the GL context, keep them */
-	if (qobj) return;
+	create_window ();
 
 	qobj = gluNewQuadric ();
 
@@ -207,22 +226,31 @@ void Screen_Init(void)
 	gluTessCallback(tobj, GLU_TESS_COMBINE, (_GLUfuncptr) combineCallback);
 	
 	/* Configure some SDL stuff: */
-	SDL_WM_SetCaption(PROG_NAME, "Frontier");
 	SDL_EventState(SDL_MOUSEMOTION, SDL_ENABLE);
 	SDL_EventState(SDL_MOUSEBUTTONDOWN, SDL_ENABLE);
 	SDL_EventState(SDL_MOUSEBUTTONUP, SDL_ENABLE);
-	SDL_ShowCursor(SDL_ENABLE);
+	Input_ShowCursor (TRUE);
 }
 
 void Screen_UnInit(void)
 {
+	SDL_GL_DeleteContext (gl_context);
+	SDL_DestroyWindow (sdl_window);
 }
 
 void Screen_ToggleFullScreen ()
 {
+	int w, h;
+
+	/* the desktop's own resolution: no video mode change */
+	if (SDL_SetWindowFullscreen (sdl_window, bInFullScreen ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP) < 0) {
+		fprintf (stderr, "Cannot toggle fullscreen: %s\n", SDL_GetError ());
+		return;
+	}
 	bInFullScreen = !bInFullScreen;
-	change_vidmode ();
-	//SDL_WM_ToggleFullScreen (sdlscrn);
+	/* where it takes time (macOS), SDL_WINDOWEVENT_SIZE_CHANGED will tell */
+	SDL_GetWindowSize (sdl_window, &w, &h);
+	Screen_Resize (w, h);
 }
 
 static const unsigned char font_bmp[] = {
@@ -2540,15 +2568,23 @@ void Nu_DrawScreen ()
 #endif
 
 	if (mouse_shown) {
-		SDL_ShowCursor (SDL_ENABLE);
+		Input_ShowCursor (TRUE);
 		mouse_shown = 0;
 	} else {
-		SDL_ShowCursor (SDL_DISABLE);
+		Input_ShowCursor (FALSE);
 	}
 	draw_control_panel ();
 	glFlush ();
 	
-	SDL_GL_SwapBuffers ();
+	SDL_GL_SwapWindow (sdl_window);
+
+	/* black around the picture, in fullscreen */
+	if (screen_x || screen_y) {
+		glDisable (GL_SCISSOR_TEST);
+		glClearColor (0, 0, 0, 0);
+		glClear (GL_COLOR_BUFFER_BIT);
+		glEnable (GL_SCISSOR_TEST);
+	}
 
 	/* frontier background color... */
 	if (use_renderer == R_GLWIRE) {

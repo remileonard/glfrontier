@@ -6,7 +6,7 @@
 #   cmake --build build -j
 #
 # This builds a plain 'frontier' executable. On macOS Frontier.app (with the
-# game data inside, using the SDL, Ogg Vorbis... installed on this Mac) is
+# game data inside, using the SDL2, Ogg Vorbis... installed on this Mac) is
 # made by installing:
 #   cmake --install build --prefix dist      # -> dist/Frontier.app
 # or, the same into <builddir>/dist:
@@ -33,7 +33,7 @@ option(WITH_OGG_MUSIC "Enable Ogg Vorbis music support" ON)
 
 find_package(PkgConfig REQUIRED)
 
-pkg_check_modules(SDL REQUIRED IMPORTED_TARGET sdl)
+pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 pkg_check_modules(VORBISFILE REQUIRED IMPORTED_TARGET vorbisfile)
 pkg_check_modules(VORBIS REQUIRED IMPORTED_TARGET vorbis)
 pkg_check_modules(OGG REQUIRED IMPORTED_TARGET ogg)
@@ -41,8 +41,8 @@ pkg_check_modules(OGG REQUIRED IMPORTED_TARGET ogg)
 if(WITH_GL)
 	find_package(OpenGL REQUIRED)
 else()
-	# Only the software renderer (src/soft.c) needs SDL_image.
-	pkg_check_modules(SDL_IMAGE REQUIRED IMPORTED_TARGET SDL_image)
+	# Only the software renderer (src/soft.c) needs SDL2_image.
+	pkg_check_modules(SDL2_IMAGE REQUIRED IMPORTED_TARGET SDL2_image)
 endif()
 
 # --- fe2.s -> C, with as68k ----------------------------------------------
@@ -198,7 +198,7 @@ set_source_files_properties(src/paths.c PROPERTIES
 	COMPILE_DEFINITIONS "FRONTIER_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\"")
 
 target_link_libraries(frontier PRIVATE
-	PkgConfig::SDL
+	PkgConfig::SDL2
 	PkgConfig::VORBISFILE
 	PkgConfig::VORBIS
 	PkgConfig::OGG
@@ -222,13 +222,13 @@ if(WITH_GL)
 		target_compile_definitions(frontier PRIVATE GL_SILENCE_DEPRECATION)
 	endif()
 else()
-	target_link_libraries(frontier PRIVATE PkgConfig::SDL_IMAGE)
+	target_link_libraries(frontier PRIVATE PkgConfig::SDL2_IMAGE)
 endif()
 
 # --- macOS application bundle, made by 'cmake --install' -------------------
 #
 # Frontier.app/Contents/MacOS/Frontier is the executable built above, still
-# linked to the libraries installed on this Mac (SDL, Ogg Vorbis...): the
+# linked to the libraries installed on this Mac (SDL2, Ogg Vorbis...): the
 # application is not meant to be copied to another machine.
 # Contents/Resources gets everything the game reads at run time (see
 # src/paths.c): fe2.s.bin, sfx/, music/ (if present), joystick.ini and an

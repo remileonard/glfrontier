@@ -110,10 +110,9 @@ void Main_EventHandler()
   while (SDL_PollEvent (&event))
    switch( event.type )
    {
-    case SDL_VIDEORESIZE:  
-      screen_w = event.resize.w;
-      screen_h = event.resize.h;
-      Screen_Init();
+    case SDL_WINDOWEVENT:
+      if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
+        Screen_Resize(event.window.data1, event.window.data2);
       break;
     case SDL_QUIT:
        bQuitProgram = TRUE;
@@ -123,8 +122,8 @@ void Main_EventHandler()
     case SDL_MOUSEMOTION:               /* Read/Update internal mouse position */
        input.motion_x += event.motion.xrel;
        input.motion_y += event.motion.yrel;
-       input.abs_x = event.motion.x;
-       input.abs_y = event.motion.y;
+       input.abs_x = MAX(0, MIN(event.motion.x - screen_x, screen_w - 1));
+       input.abs_y = MAX(0, MIN(event.motion.y - screen_y, screen_h - 1));
        break;
 	case SDL_JOYAXISMOTION:
 	   if (event.jaxis.axis <= 1)
@@ -158,7 +157,8 @@ void Main_EventHandler()
        Input_MouseRelease (event.button.button);
        break;
     case SDL_KEYDOWN:
-       Keymap_KeyDown(&event.key.keysym);
+       if (!event.key.repeat)
+         Keymap_KeyDown(&event.key.keysym);
        break;
     case SDL_KEYUP:
        Keymap_KeyUp(&event.key.keysym);
@@ -259,6 +259,8 @@ void Main_Init(void)
   }
   
   Screen_Init();
+  /* Key presses are all we want: no input method in the way */
+  SDL_StopTextInput();
   Init680x0();                  /* Init CPU emulation */
   Audio_Init();
   Keymap_Init();
@@ -285,7 +287,7 @@ void Main_UnInit(void)
   SDL_Quit();
 }
 
-static Uint32 vbl_callback ()
+static Uint32 vbl_callback (Uint32 interval, void *param)
 {
 	FlagException (0);
 	return 20;

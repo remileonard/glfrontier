@@ -91,224 +91,6 @@ Ins   Del
 
 */
 
-/* SDL symbolic key to ST scan code mapping table */
-static const char SymbolicKeyToSTScanCode[SDLK_LAST] =
-    {
-        /* ST Code,  PC Code */
-        -1,          /* 0 */
-        -1,          /* 1 */
-        -1,          /* 2 */
-        -1,          /* 3 */
-        -1,          /* 4 */
-        -1,          /* 5 */
-        -1,          /* 6 */
-        -1,          /* 7 */
-        0x0E,        /* SDLK_BACKSPACE=8 */
-        0x0F,        /* SDLK_TAB=9 */
-        -1,          /* 10 */
-        -1,          /* 11 */
-        0x47,        /* SDLK_CLEAR = 12 */
-        0x1C,        /* SDLK_RETURN = 13 */
-        -1,          /* 14 */
-        -1,          /* 15 */
-        -1,          /* 16 */
-        -1,          /* 17 */
-        -1,          /* 18 */
-        -1,          /* SDLK_PAUSE = 19 */
-        -1,          /* 20 */
-        -1,          /* 21 */
-        -1,          /* 22 */
-        -1,          /* 23 */
-        -1,          /* 24 */
-        -1,          /* 25 */
-        -1,          /* 26 */
-        0x01,        /* SDLK_ESCAPE = 27 */
-        -1,          /* 28 */
-        -1,          /* 29 */
-        -1,          /* 30 */
-        -1,          /* 31 */
-        0x39,        /* SDLK_SPACE = 32 */
-        -1,          /* SDLK_EXCLAIM = 33 */
-        -1,          /* SDLK_QUOTEDBL = 34 */
-        0x29,        /* SDLK_HASH = 35 */
-        -1,          /* SDLK_DOLLAR = 36 */
-        -1,          /* 37 */
-        -1,          /* SDLK_AMPERSAND = 38 */
-        -1,          /* SDLK_QUOTE = 39 */
-        0x63,        /* SDLK_LEFTPAREN = 40 */
-        0x64,        /* SDLK_RIGHTPAREN = 41 */
-        -1,          /* SDLK_ASTERISK = 42 */
-        0x1B,        /* SDLK_PLUS = 43 */
-        0x33,        /* SDLK_COMMA = 44 */
-        0x4a,        /* SDLK_MINUS = 45 */
-        0x34,        /* SDLK_PERIOD = 46 */
-        -1,          /* SDLK_SLASH = 47 */
-        0x0B,        /* SDLK_0 = 48 */
-        0x02,        /* SDLK_1 = 49 */
-        0x03,        /* SDLK_2 = 50 */
-        0x04,        /* SDLK_3 = 51 */
-        0x05,        /* SDLK_4 = 52 */
-        0x06,        /* SDLK_5 = 53 */
-        0x07,        /* SDLK_6 = 54 */
-        0x08,        /* SDLK_7 = 55 */
-        0x09,        /* SDLK_8 = 56 */
-        0x0A,        /* SDLK_9 = 57 */
-        -1,          /* SDLK_COLON = 58 */
-        -1,          /* SDLK_SEMICOLON = 59 */
-        0x60,        /* SDLK_LESS = 60 */
-        0x4e,        /* SDLK_EQUALS = 61 */
-        -1,          /* SDLK_GREATER  = 62 */
-        -1,          /* SDLK_QUESTION = 63 */
-        -1,          /* SDLK_AT = 64 */
-        -1, /* 65 */ /* Skip uppercase letters */
-        -1,          /* 66 */
-        -1,          /* 67 */
-        -1,          /* 68 */
-        -1,          /* 69 */
-        -1,          /* 70 */
-        -1,          /* 71 */
-        -1,          /* 72 */
-        -1,          /* 73 */
-        -1,          /* 74 */
-        -1,          /* 75 */
-        -1,          /* 76 */
-        -1,          /* 77 */
-        -1,          /* 78 */
-        -1,          /* 79 */
-        -1,          /* 80 */
-        -1,          /* 81 */
-        -1,          /* 82 */
-        -1,          /* 83 */
-        -1,          /* 84 */
-        -1,          /* 85 */
-        -1,          /* 86 */
-        -1,          /* 87 */
-        -1,          /* 88 */
-        -1,          /* 89 */
-        -1,          /* 90 */
-        0x63,        /* SDLK_LEFTBRACKET = 91 */
-        -1,          /* SDLK_BACKSLASH = 92 */
-        0x64,        /* SDLK_RIGHTBRACKET = 93 */
-        0x2B,        /* SDLK_CARET = 94 */
-        -1,          /* SDLK_UNDERSCORE = 95 */
-        -1,          /* SDLK_BACKQUOTE = 96 */
-        0x1E,        /* SDLK_a = 97 */
-        0x30,        /* SDLK_b = 98 */
-        0x2E,        /* SDLK_c = 99 */
-        0x20,        /* SDLK_d = 100 */
-        0x12,        /* SDLK_e = 101 */
-        0x21,        /* SDLK_f = 102 */
-        0x22,        /* SDLK_g = 103 */
-        0x23,        /* SDLK_h = 104 */
-        0x17,        /* SDLK_i = 105 */
-        0x24,        /* SDLK_j = 106 */
-        0x25,        /* SDLK_k = 107 */
-        0x26,        /* SDLK_l = 108 */
-        0x32,        /* SDLK_m = 109 */
-        0x31,        /* SDLK_n = 110 */
-        0x18,        /* SDLK_o = 111 */
-        0x19,        /* SDLK_p = 112 */
-        0x10,        /* SDLK_q = 113 */
-        0x13,        /* SDLK_r = 114 */
-        0x1F,        /* SDLK_s = 115 */
-        0x14,        /* SDLK_t = 116 */
-        0x16,        /* SDLK_u = 117 */
-        0x2F,        /* SDLK_v = 118 */
-        0x11,        /* SDLK_w = 119 */
-        0x2D,        /* SDLK_x = 120 */
-        0x15,        /* SDLK_y = 121 */
-        0x2C,        /* SDLK_z = 122 */
-        -1,          /* 123 */
-        -1,          /* 124 */
-        -1,          /* 125 */
-        -1,          /* 126 */
-        0x53,        /* SDLK_DELETE = 127 */
-        /* End of ASCII mapped keysyms */
-        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,     /* 128-143*/
-        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,     /* 144-159*/
-        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,     /* 160-175*/
-        -1, -1, -1, -1, 0x0d, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,   /* 176-191*/
-        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,     /* 192-207*/
-        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,     /* 208-223*/
-        -1, -1, -1, -1, 0x28, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,   /* 224-239*/
-        -1, -1, -1, -1, -1, -1, 0x27, -1, -1, -1, -1, -1, 0x1A, -1, -1, -1, /* 240-255*/
-        /* Numeric keypad: */
-        0x70, /* SDLK_KP0 = 256 */
-        0x6D, /* SDLK_KP1 = 257 */
-        0x6E, /* SDLK_KP2 = 258 */
-        0x6F, /* SDLK_KP3 = 259 */
-        0x6A, /* SDLK_KP4 = 260 */
-        0x6B, /* SDLK_KP5 = 261 */
-        0x6C, /* SDLK_KP6 = 262 */
-        0x67, /* SDLK_KP7 = 263 */
-        0x68, /* SDLK_KP8 = 264 */
-        0x69, /* SDLK_KP9 = 265 */
-        0x71, /* SDLK_KP_PERIOD = 266 */
-        0x65, /* SDLK_KP_DIVIDE = 267 */
-        0x66, /* SDLK_KP_MULTIPLY = 268 */
-        0x4A, /* SDLK_KP_MINUS = 269 */
-        0x4E, /* SDLK_KP_PLUS = 270 */
-        0x72, /* SDLK_KP_ENTER = 271 */
-        -1,   /* SDLK_KP_EQUALS = 272 */
-        /* Arrows + Home/End pad */
-        0x48, /* SDLK_UP = 273 */
-        0x50, /* SDLK_DOWN = 274 */
-        0x4D, /* SDLK_RIGHT = 275 */
-        0x4B, /* SDLK_LEFT = 276 */
-        0x52, /* SDLK_INSERT = 277 */
-        0x47, /* SDLK_HOME = 278 */
-        0x61, /* SDLK_END = 279 */
-        0x63, /* SDLK_PAGEUP = 280 */
-        0x64, /* SDLK_PAGEDOWN = 281 */
-        /* Function keys */
-        0x3B, /* SDLK_F1 = 282 */
-        0x3C, /* SDLK_F2 = 283 */
-        0x3D, /* SDLK_F3 = 284 */
-        0x3E, /* SDLK_F4 = 285 */
-        0x3F, /* SDLK_F5 = 286 */
-        0x40, /* SDLK_F6 = 287 */
-        0x41, /* SDLK_F7 = 288 */
-        0x42, /* SDLK_F8 = 289 */
-        0x43, /* SDLK_F9 = 290 */
-        0x44, /* SDLK_F10 = 291 */
-        -1,   /* SDLK_F11 = 292 */
-        -1,   /* SDLK_F12 = 293 */
-        -1,   /* SDLK_F13 = 294 */
-        -1,   /* SDLK_F14 = 295 */
-        -1,   /* SDLK_F15 = 296 */
-        -1,   /* 297 */
-        -1,   /* 298 */
-        -1,   /* 299 */
-        /* Key state modifier keys */
-        -1,                       /* SDLK_NUMLOCK = 300 */
-        0x3A,                     /* SDLK_CAPSLOCK = 301 */
-        0x61,                     /* SDLK_SCROLLOCK = 302 */
-        0x36,                     /* SDLK_RSHIFT = 303 */
-        0x2A,                     /* SDLK_LSHIFT = 304 */
-        0x1D,                     /* SDLK_RCTRL = 305 */
-        0x1D,                     /* SDLK_LCTRL = 306 */
-        0x38,                     /* SDLK_RALT = 307 */
-        0x38,                     /* SDLK_LALT = 308 */
-        -1,                       /* SDLK_RMETA = 309 */
-        -1,                       /* SDLK_LMETA = 310 */
-        -1,                       /* SDLK_LSUPER = 311 */
-        -1,                       /* SDLK_RSUPER = 312 */
-        -1, /* SDLK_MODE = 313 */ /* "Alt Gr" key */
-        -1,                       /* SDLK_COMPOSE = 314 */
-        /* Miscellaneous function keys */
-        0x62, /* SDLK_HELP = 315 */
-        0x62, /* SDLK_PRINT = 316 */
-        -1,   /* SDLK_SYSREQ = 317 */
-        -1,   /* SDLK_BREAK = 318 */
-        -1,   /* SDLK_MENU = 319 */
-        -1,   /* SDLK_POWER = 320 */
-        -1,   /* SDLK_EURO = 321 */
-        0x61  /* SDLK_UNDO = 322 */
-};
-
-/* This table is used to translate a symbolic keycode to the (SDL) scancode */
-static Uint8 SdlSymToSdlScan[SDLK_LAST];
-
 /* List of ST scan codes to NOT de-bounce when running in maximum speed */
 static char DebounceExtendedKeys[] =
     {
@@ -328,8 +110,6 @@ static SDL_Joystick *joystick;
 */
 void Keymap_Init(void)
 {
-    memset(SdlSymToSdlScan, 0, sizeof(SdlSymToSdlScan));
-
     if (SDL_NumJoysticks())
     {
         joystick = SDL_JoystickOpen(0);
@@ -345,278 +125,86 @@ void Keymap_UnInit(void)
 
 /*-----------------------------------------------------------------------*/
 /*
-  Heuristic analysis to find out the obscure scancode offset.
-  This clever code has been taken from the emulator Aranym. (cheers!)
+  ST scan code of the letter or digit a key types, whatever the layout of the
+  keyboard: 'a' is 'a' on an AZERTY one too. 0 for other keys.
 */
-static int Keymap_FindScanCodeOffset(SDL_keysym *keysym)
+static char Keymap_CharacterToST(SDL_Keycode sym)
 {
-    int offset = -1; /* uninitialized scancode offset */
-    int scanPC = keysym->scancode;
+    static const char letters[26] = {
+        /* a     b     c     d     e     f     g     h     i     j     k     l     m */
+        0x1e, 0x30, 0x2e, 0x20, 0x12, 0x21, 0x22, 0x23, 0x17, 0x24, 0x25, 0x26, 0x32,
+        /* n     o     p     q     r     s     t     u     v     w     x     y     z */
+        0x31, 0x18, 0x19, 0x10, 0x13, 0x1f, 0x14, 0x16, 0x2f, 0x11, 0x2d, 0x15, 0x2c};
 
-    if (scanPC == 0)
-        return -1; /* Ignore illegal scancode */
-
-    switch (keysym->sym)
-    {
-    case SDLK_ESCAPE:
-        offset = scanPC - 0x01;
-        break;
-    case SDLK_1:
-        offset = scanPC - 0x02;
-        break;
-    case SDLK_2:
-        offset = scanPC - 0x03;
-        break;
-    case SDLK_3:
-        offset = scanPC - 0x04;
-        break;
-    case SDLK_4:
-        offset = scanPC - 0x05;
-        break;
-    case SDLK_5:
-        offset = scanPC - 0x06;
-        break;
-    case SDLK_6:
-        offset = scanPC - 0x07;
-        break;
-    case SDLK_7:
-        offset = scanPC - 0x08;
-        break;
-    case SDLK_8:
-        offset = scanPC - 0x09;
-        break;
-    case SDLK_9:
-        offset = scanPC - 0x0a;
-        break;
-    case SDLK_0:
-        offset = scanPC - 0x0b;
-        break;
-    case SDLK_BACKSPACE:
-        offset = scanPC - 0x0e;
-        break;
-    case SDLK_TAB:
-        offset = scanPC - 0x0f;
-        break;
-    case SDLK_RETURN:
-        offset = scanPC - 0x1c;
-        break;
-    case SDLK_SPACE:
-        offset = scanPC - 0x39;
-        break;
-    case SDLK_q:
-        offset = scanPC - 0x10;
-        break;
-    case SDLK_w:
-        offset = scanPC - 0x11;
-        break;
-    case SDLK_e:
-        offset = scanPC - 0x12;
-        break;
-    case SDLK_r:
-        offset = scanPC - 0x13;
-        break;
-    case SDLK_t:
-        offset = scanPC - 0x14;
-        break;
-    case SDLK_y:
-        offset = scanPC - 0x15;
-        break;
-    case SDLK_u:
-        offset = scanPC - 0x16;
-        break;
-    case SDLK_i:
-        offset = scanPC - 0x17;
-        break;
-    case SDLK_o:
-        offset = scanPC - 0x18;
-        break;
-    case SDLK_p:
-        offset = scanPC - 0x19;
-        break;
-    case SDLK_a:
-        offset = scanPC - 0x1e;
-        break;
-    case SDLK_s:
-        offset = scanPC - 0x1f;
-        break;
-    case SDLK_d:
-        offset = scanPC - 0x20;
-        break;
-    case SDLK_f:
-        offset = scanPC - 0x21;
-        break;
-    case SDLK_g:
-        offset = scanPC - 0x22;
-        break;
-    case SDLK_h:
-        offset = scanPC - 0x23;
-        break;
-    case SDLK_j:
-        offset = scanPC - 0x24;
-        break;
-    case SDLK_k:
-        offset = scanPC - 0x25;
-        break;
-    case SDLK_l:
-        offset = scanPC - 0x26;
-        break;
-    case SDLK_z:
-        offset = scanPC - 0x2c;
-        break;
-    case SDLK_x:
-        offset = scanPC - 0x2d;
-        break;
-    case SDLK_c:
-        offset = scanPC - 0x2e;
-        break;
-    case SDLK_v:
-        offset = scanPC - 0x2f;
-        break;
-    case SDLK_b:
-        offset = scanPC - 0x30;
-        break;
-    case SDLK_n:
-        offset = scanPC - 0x31;
-        break;
-    case SDLK_m:
-        offset = scanPC - 0x32;
-        break;
-    case SDLK_CAPSLOCK:
-        offset = scanPC - 0x3a;
-        break;
-    case SDLK_LSHIFT:
-        offset = scanPC - 0x2a;
-        break;
-    case SDLK_LCTRL:
-        offset = scanPC - 0x1d;
-        break;
-    case SDLK_LALT:
-        offset = scanPC - 0x38;
-        break;
-    case SDLK_F1:
-        offset = scanPC - 0x3b;
-        break;
-    case SDLK_F2:
-        offset = scanPC - 0x3c;
-        break;
-    case SDLK_F3:
-        offset = scanPC - 0x3d;
-        break;
-    case SDLK_F4:
-        offset = scanPC - 0x3e;
-        break;
-    case SDLK_F5:
-        offset = scanPC - 0x3f;
-        break;
-    case SDLK_F6:
-        offset = scanPC - 0x40;
-        break;
-    case SDLK_F7:
-        offset = scanPC - 0x41;
-        break;
-    case SDLK_F8:
-        offset = scanPC - 0x42;
-        break;
-    case SDLK_F9:
-        offset = scanPC - 0x43;
-        break;
-    case SDLK_F10:
-        offset = scanPC - 0x44;
-        break;
-    default:
-        break;
-    }
-
-    if (offset != -1)
-    {
-        /*fprintf(stderr, "Detected scancode offset = %d (key: '%s' with scancode $%02x)\n",
-                offset, SDL_GetKeyName(keysym->sym), scanPC);*/
-    }
-
-    return offset;
+    if (sym >= SDLK_a && sym <= SDLK_z)
+        return letters[sym - SDLK_a];
+    if (sym == SDLK_0)
+        return 0x0b;
+    if (sym >= SDLK_1 && sym <= SDLK_9)
+        return 0x02 + (sym - SDLK_1);
+    if (sym == SDLK_LESS)
+        return 0x60;
+    return 0;
 }
 
 /*-----------------------------------------------------------------------*/
 /*
-  Map PC scancode to ST scancode.
-  This code was heavily inspired by the emulator Aranym. (cheers!)
+  ST scan code of a key from its place on the keyboard, for all others.
+  (So the top row of an AZERTY keyboard, which types '&' and friends without
+  shift, still gives digits.) -1 for keys the ST does not have.
 */
-static char Keymap_PcToStScanCode(SDL_keysym *keysym)
+static char Keymap_PositionToST(SDL_Scancode scan)
 {
-    int offset = -1; /* uninitialized scancode offset */
+    if (scan >= SDL_SCANCODE_1 && scan <= SDL_SCANCODE_0)
+        return 0x02 + (scan - SDL_SCANCODE_1);
+    if (scan >= SDL_SCANCODE_F1 && scan <= SDL_SCANCODE_F10)
+        return 0x3b + (scan - SDL_SCANCODE_F1);
+    /* letter keys that type something else than a letter */
+    if (scan >= SDL_SCANCODE_A && scan <= SDL_SCANCODE_Z)
+        return Keymap_CharacterToST(SDLK_a + (scan - SDL_SCANCODE_A));
 
-    switch (keysym->sym)
+    switch (scan)
     {
-    /* Numeric Pad */
-    /* note that the numbers are handled in Keymap_GetKeyPadScanCode()! */
-    case SDLK_KP_DIVIDE:
-        return 0x65; /* Numpad / */
-    case SDLK_KP_MULTIPLY:
-        return 0x66; /* NumPad * */
-    case SDLK_KP_MINUS:
-        return 0x4a; /* NumPad - */
-    case SDLK_KP_PLUS:
-        return 0x4e; /* NumPad + */
-    case SDLK_KP_PERIOD:
-        return 0x71; /* NumPad . */
-    case SDLK_KP_ENTER:
-        return 0x72; /* NumPad Enter */
-
-    /* Special Keys */
-    /*case SDLK_F11:  return 0x62;*/ /* F11 => Help */
-    /*case SDLK_F12:  return 0x61;*/ /* F12 => Undo */
-    case SDLK_HOME:
-        return 0x47; /* Home */
-    case SDLK_END:
-        return 0x60; /* End => "<>" on German Atari kbd */
-    case SDLK_UP:
-        return 0x48; /* Arrow Up */
-    case SDLK_LEFT:
-        return 0x4b; /* Arrow Left */
-    case SDLK_RIGHT:
-        return 0x4d; /* Arrow Right */
-    case SDLK_DOWN:
-        return 0x50; /* Arrow Down */
-    case SDLK_INSERT:
-        return 0x52; /* Insert */
-    case SDLK_DELETE:
-        return 0x53; /* Delete */
-    case SDLK_LESS:
-        return 0x60; /* "<" */
-
-    /* Map Right Alt/Alt Gr/Control to the Atari keys */
-    case SDLK_RCTRL:
-        return 0x1d; /* Control */
-    case SDLK_RALT:
-        return 0x38; /* Alternate */
-
-    default:
-    {
-        /* Process remaining keys: assume that it's PC101 keyboard
-         * and that it is compatible with Atari ST keyboard (basically
-         * same scancodes but on different platforms with different
-         * base offset (framebuffer = 0, X11 = 8).
-         * Try to detect the offset using a little bit of black magic.
-         * If offset is known then simply pass the scancode. */
-        int scanPC = keysym->scancode;
-        if (offset == -1)
-        {
-            offset = Keymap_FindScanCodeOffset(keysym);
-        }
-
-        if (offset >= 0)
-        {
-            /* offset is defined so pass the scancode directly */
-            return (scanPC - offset);
-        }
-        else
-        {
-            fprintf(stderr, "Unknown key: scancode = %d ($%02x), keycode = '%s' ($%02x)\n",
-                    scanPC, scanPC, SDL_GetKeyName(keysym->sym), keysym->sym);
-            fprintf(stderr, "trying offset 8 (the most likely !)\n");
-            return (scanPC - 8);
-        }
-    }
+    case SDL_SCANCODE_ESCAPE:         return 0x01;
+    case SDL_SCANCODE_MINUS:          return 0x0c;
+    case SDL_SCANCODE_EQUALS:         return 0x0d;
+    case SDL_SCANCODE_BACKSPACE:      return 0x0e;
+    case SDL_SCANCODE_TAB:            return 0x0f;
+    case SDL_SCANCODE_LEFTBRACKET:    return 0x1a;
+    case SDL_SCANCODE_RIGHTBRACKET:   return 0x1b;
+    case SDL_SCANCODE_RETURN:         return 0x1c;
+    case SDL_SCANCODE_LCTRL:
+    case SDL_SCANCODE_RCTRL:          return 0x1d;
+    case SDL_SCANCODE_SEMICOLON:      return 0x27;
+    case SDL_SCANCODE_APOSTROPHE:     return 0x28;
+    case SDL_SCANCODE_GRAVE:          return 0x29;
+    case SDL_SCANCODE_LSHIFT:         return 0x2a;
+    case SDL_SCANCODE_BACKSLASH:
+    case SDL_SCANCODE_NONUSHASH:      return 0x2b;
+    case SDL_SCANCODE_COMMA:          return 0x33;
+    case SDL_SCANCODE_PERIOD:         return 0x34;
+    case SDL_SCANCODE_SLASH:          return 0x35;
+    case SDL_SCANCODE_RSHIFT:         return 0x36;
+    case SDL_SCANCODE_LALT:
+    case SDL_SCANCODE_RALT:           return 0x38;
+    case SDL_SCANCODE_SPACE:          return 0x39;
+    case SDL_SCANCODE_CAPSLOCK:       return 0x3a;
+    case SDL_SCANCODE_HOME:           return 0x47;
+    case SDL_SCANCODE_UP:             return 0x48;
+    case SDL_SCANCODE_KP_MINUS:       return 0x4a;
+    case SDL_SCANCODE_LEFT:           return 0x4b;
+    case SDL_SCANCODE_RIGHT:          return 0x4d;
+    case SDL_SCANCODE_KP_PLUS:        return 0x4e;
+    case SDL_SCANCODE_DOWN:           return 0x50;
+    case SDL_SCANCODE_INSERT:         return 0x52;
+    case SDL_SCANCODE_DELETE:         return 0x53;
+    case SDL_SCANCODE_NONUSBACKSLASH: return 0x56;
+    case SDL_SCANCODE_END:            return 0x60; /* "<>" on German Atari kbd */
+    case SDL_SCANCODE_KP_DIVIDE:      return 0x65;
+    case SDL_SCANCODE_KP_MULTIPLY:    return 0x66;
+    case SDL_SCANCODE_KP_PERIOD:      return 0x71;
+    case SDL_SCANCODE_KP_ENTER:       return 0x72;
+    default:                          return -1;
     }
 }
 
@@ -626,31 +214,31 @@ static char Keymap_PcToStScanCode(SDL_keysym *keysym)
   so that we can easily toggle between number and cursor mode with the
   numlock key.
 */
-static char Keymap_GetKeyPadScanCode(SDL_keysym *pKeySym)
+static char Keymap_GetKeyPadScanCode(SDL_Keysym *pKeySym)
 {
     if (SDL_GetModState() & KMOD_NUM)
     {
         switch (pKeySym->sym)
         {
-        case SDLK_KP0:
+        case SDLK_KP_0:
             return 0x70; /* NumPad 0 */
-        case SDLK_KP1:
+        case SDLK_KP_1:
             return 0x6d; /* NumPad 1 */
-        case SDLK_KP2:
+        case SDLK_KP_2:
             return 0x6e; /* NumPad 2 */
-        case SDLK_KP3:
+        case SDLK_KP_3:
             return 0x6f; /* NumPad 3 */
-        case SDLK_KP4:
+        case SDLK_KP_4:
             return 0x6a; /* NumPad 4 */
-        case SDLK_KP5:
+        case SDLK_KP_5:
             return 0x6b; /* NumPad 5 */
-        case SDLK_KP6:
+        case SDLK_KP_6:
             return 0x6c; /* NumPad 6 */
-        case SDLK_KP7:
+        case SDLK_KP_7:
             return 0x67; /* NumPad 7 */
-        case SDLK_KP8:
+        case SDLK_KP_8:
             return 0x68; /* NumPad 8 */
-        case SDLK_KP9:
+        case SDLK_KP_9:
             return 0x69; /* NumPad 9 */
         default:
             break;
@@ -660,25 +248,25 @@ static char Keymap_GetKeyPadScanCode(SDL_keysym *pKeySym)
     {
         switch (pKeySym->sym)
         {
-        case SDLK_KP0:
+        case SDLK_KP_0:
             return 0x70; /* NumPad 0 */
-        case SDLK_KP1:
+        case SDLK_KP_1:
             return 0x6d; /* NumPad 1 */
-        case SDLK_KP2:
+        case SDLK_KP_2:
             return 0x50; /* Cursor down */
-        case SDLK_KP3:
+        case SDLK_KP_3:
             return 0x6f; /* NumPad 3 */
-        case SDLK_KP4:
+        case SDLK_KP_4:
             return 0x4b; /* Cursor left */
-        case SDLK_KP5:
+        case SDLK_KP_5:
             return 0x50; /* Cursor down (again?) */
-        case SDLK_KP6:
+        case SDLK_KP_6:
             return 0x4d; /* Cursor right */
-        case SDLK_KP7:
+        case SDLK_KP_7:
             return 0x52; /* Insert - good for Dungeon Master */
-        case SDLK_KP8:
+        case SDLK_KP_8:
             return 0x48; /* Cursor up */
-        case SDLK_KP9:
+        case SDLK_KP_9:
             return 0x47; /* Home - again for Dungeon Master */
         default:
             break;
@@ -692,32 +280,20 @@ static char Keymap_GetKeyPadScanCode(SDL_keysym *pKeySym)
 /*
   Remap SDL Key to ST Scan code
 */
-char Keymap_RemapKeyToSTScanCode(SDL_keysym *pKeySym)
+char Keymap_RemapKeyToSTScanCode(SDL_Keysym *pKeySym)
 {
-    if (pKeySym->sym >= SDLK_LAST)
-        return -1; /* Avoid illegal keys */
+    char code;
 
     /* Check for keypad first so we can handle numlock */
-    if (pKeySym->sym >= SDLK_KP0 && pKeySym->sym <= SDLK_KP9)
-    {
-        return Keymap_GetKeyPadScanCode(pKeySym);
-    }
+    code = Keymap_GetKeyPadScanCode(pKeySym);
+    if (code != (char)-1)
+        return code;
 
-    /* We sometimes enter here with an illegal (=0) scancode, so we keep
-     * track of the right scancodes in a table and then use a value from there.
-     */
-    if (pKeySym->scancode != 0)
-    {
-        SdlSymToSdlScan[pKeySym->sym] = pKeySym->scancode;
-    }
-    else
-    {
-        pKeySym->scancode = SdlSymToSdlScan[pKeySym->sym];
-        if (pKeySym->scancode == 0)
-            fprintf(stderr, "Warning: Key scancode is 0! sym %d\n", pKeySym->sym);
-    }
+    code = Keymap_CharacterToST(pKeySym->sym);
+    if (code)
+        return code;
 
-    return Keymap_PcToStScanCode(pKeySym);
+    return Keymap_PositionToST(pKeySym->scancode);
 }
 
 /*-----------------------------------------------------------------------*/
@@ -759,7 +335,7 @@ void Keymap_DebounceAllKeys(void)
 /*
   User press key down
 */
-void Keymap_KeyDown(SDL_keysym *sdlkey)
+void Keymap_KeyDown(SDL_Keysym *sdlkey)
 {
     BOOL bPreviousKeyState;
     char STScanCode;
@@ -770,7 +346,7 @@ void Keymap_KeyDown(SDL_keysym *sdlkey)
     /*fprintf(stderr, "keydown: sym=%i scan=%i mod=$%x\n",symkey, scankey, modkey);*/
 
     /* Handle special keys */
-    if (symkey == SDLK_MODE || symkey == SDLK_LMETA || symkey == SDLK_NUMLOCK)
+    if (symkey == SDLK_MODE || symkey == SDLK_LGUI || symkey == SDLK_NUMLOCKCLEAR)
     {
         /* Ignore modifier keys that aren't passed to the ST */
         return;
@@ -782,11 +358,11 @@ void Keymap_KeyDown(SDL_keysym *sdlkey)
     }
 
     /* Set down */
-    bPreviousKeyState = input.key_states[symkey];
-    input.key_states[symkey] = TRUE;
+    bPreviousKeyState = input.key_states[sdlkey->scancode];
+    input.key_states[sdlkey->scancode] = TRUE;
 
     /* If pressed short-cut key, retain keypress until safe to execute (start of VBL) */
-    if ((modkey & KMOD_MODE) || (modkey & KMOD_RMETA) || (modkey & KMOD_CTRL))
+    if ((modkey & KMOD_MODE) || (modkey & KMOD_RGUI) || (modkey & KMOD_CTRL))
     {
         ShortCutKey.Key = symkey;
         if (modkey & (KMOD_LCTRL | KMOD_RCTRL))
@@ -809,7 +385,7 @@ void Keymap_KeyDown(SDL_keysym *sdlkey)
 /*
   User released key
 */
-void Keymap_KeyUp(SDL_keysym *sdlkey)
+void Keymap_KeyUp(SDL_Keysym *sdlkey)
 {
     char STScanCode;
     int symkey = sdlkey->sym;
@@ -818,15 +394,10 @@ void Keymap_KeyUp(SDL_keysym *sdlkey)
     /*fprintf(stderr, "keyup: sym=%i scan=%i mod=$%x\n",symkey, scankey, modkey);*/
 
     /* Handle special keys */
-    if (symkey == SDLK_MODE || symkey == SDLK_LMETA || symkey == SDLK_NUMLOCK)
+    if (symkey == SDLK_MODE || symkey == SDLK_LGUI || symkey == SDLK_NUMLOCKCLEAR)
     {
         /* Ignore modifier keys that aren't passed to the ST */
         return;
-    }
-    else if (symkey == SDLK_CAPSLOCK)
-    {
-        /* Simulate another capslock key press */
-        Input_PressSTKey(0x3A, TRUE);
     }
     else if (symkey == SDLK_F11 || symkey == SDLK_F12)
     {
@@ -834,7 +405,7 @@ void Keymap_KeyUp(SDL_keysym *sdlkey)
     }
 
     /* Release key (only if was pressed) */
-    if (input.key_states[symkey])
+    if (input.key_states[sdlkey->scancode])
     {
         STScanCode = Keymap_RemapKeyToSTScanCode(sdlkey);
         if (STScanCode != (char)-1)
@@ -843,5 +414,5 @@ void Keymap_KeyUp(SDL_keysym *sdlkey)
         }
     }
 
-    input.key_states[symkey] = FALSE;
+    input.key_states[sdlkey->scancode] = FALSE;
 }

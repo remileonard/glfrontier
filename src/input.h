@@ -8,7 +8,7 @@
 #define SIZE_MOUSEBUF	16
 
 typedef struct {
-	unsigned char key_states[SDLK_LAST];
+	unsigned char key_states[SDL_NUM_SCANCODES];
 	unsigned char key_buf[SIZE_KEYBUF];
 	unsigned char mousebut_buf[SIZE_MOUSEBUF];
 	int buf_head, buf_tail;
@@ -28,6 +28,8 @@ void Input_PressSTKey (unsigned char ScanCode, BOOL bPress);
 void Call_GetMouseInput ();
 void Call_GetKeyboardEvent ();
 void Input_Update ();
+void Input_ShowCursor (BOOL show);
+void Input_UpdateGrab ();
 void Input_MousePress (int button);
 void Input_MouseRelease (int button);
 

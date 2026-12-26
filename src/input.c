@@ -1,6 +1,7 @@
 
 #include <SDL_endian.h>
 #include <SDL_mouse.h>
+#include <SDL_events.h>
 
 #include "main.h"
 #include "input.h"
@@ -78,14 +79,25 @@ void Input_PressSTKey(unsigned char ScanCode, BOOL bPress)
 	input.buf_tail %= SIZE_KEYBUF;
 }
 
-static void do_mouse_grab()
+static BOOL cursor_shown = TRUE;
+
+/* The mouse is kept in the window while the right button is held, for the
+ * controls, or on demand (Ctrl-M). If on top of that the game hides the
+ * pointer, it can move forever without being stopped by the edges. */
+void Input_UpdateGrab()
 {
-	/* grab mouse on right-button hold for correct controls */
-	if (input.cur_mousebut_state & 0x1) {
-		SDL_WM_GrabInput(SDL_GRAB_ON);
-	} else {
-		SDL_WM_GrabInput(SDL_GRAB_OFF);
-	}
+	BOOL grab = (input.cur_mousebut_state & 0x1) || bGrabMouse;
+
+	SDL_SetWindowGrab(sdl_window, grab ? SDL_TRUE : SDL_FALSE);
+	SDL_SetRelativeMouseMode(grab && !cursor_shown ? SDL_TRUE : SDL_FALSE);
+}
+
+void Input_ShowCursor(BOOL show)
+{
+	if (show == cursor_shown) return;
+	cursor_shown = show;
+	SDL_ShowCursor(show ? SDL_ENABLE : SDL_DISABLE);
+	Input_UpdateGrab();
 }
 
 void Input_MousePress(int button)
@@ -97,7 +109,7 @@ void Input_MousePress(int button)
 	} else {
 		return;
 	}
-	do_mouse_grab();
+	Input_UpdateGrab();
 
 	input.mousebut_buf[input.mbuf_tail++] = input.cur_mousebut_state;
 	input.mbuf_tail %= SIZE_MOUSEBUF;
@@ -115,5 +127,5 @@ void Input_MouseRelease(int button)
 	input.mousebut_buf[input.mbuf_tail++] = input.cur_mousebut_state;
 	input.mbuf_tail %= SIZE_MOUSEBUF;
 
-	do_mouse_grab();
+	Input_UpdateGrab();
 }

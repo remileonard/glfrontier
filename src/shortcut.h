@@ -2,6 +2,8 @@
   Hatari
 */
 
+#include <SDL_keycode.h>
+
 typedef void (*ShortCutFunction_t)(void);
 
 enum {
@@ -13,7 +15,7 @@ enum {
 };
 
 typedef struct {
-  unsigned short Key;
+  SDL_Keycode Key;
   BOOL bShiftPressed;
   BOOL bCtrlPressed;
 } SHORTCUT_KEY;

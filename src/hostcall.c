@@ -687,7 +687,7 @@ void Call_NotifyMousePos()
 	y *= ScreenDraw.MouseScale;
 	
 	SDL_EventState (SDL_MOUSEMOTION, SDL_DISABLE);
-	SDL_WarpMouse (x, y);
+	SDL_WarpMouseInWindow (sdl_window, x, y);
 	SDL_EventState (SDL_MOUSEMOTION, SDL_ENABLE);
 	SDL_ShowCursor (SDL_ENABLE);
 #endif /* 0 */

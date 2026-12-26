@@ -11,6 +11,7 @@
 #include "screen.h"
 #include "shortcut.h"
 #include "hostcall.h"
+#include "input.h"
 #include "../m68000.h"
 
 
@@ -100,17 +101,5 @@ void ShortCut_MouseMode(void)
 {
   bGrabMouse = !bGrabMouse;        /* Toggle flag */
 
-  if(!bInFullScreen)
-  {
-    if(bGrabMouse)
-    {
-      SDL_WM_GrabInput(SDL_GRAB_ON);
-    }
-    else
-    {
-      SDL_WM_GrabInput(SDL_GRAB_OFF);
-    }
-  }
+  Input_UpdateGrab();
 }
-
-

@@ -8,7 +8,7 @@
 #ifndef HATARI_SCREEN_H
 #define HATARI_SCREEN_H
 
-#include <SDL_video.h>    /* for SDL_Surface */
+#include <SDL_video.h>    /* for SDL_Window */
 
 extern unsigned long VideoBase;
 extern unsigned char *VideoRaster;
@@ -52,6 +52,8 @@ extern int DrawStr (int xpos, int ypos, int col, unsigned char *str, bool shadow
 extern void Screen_Init(void);
 extern void Screen_UnInit(void);
 extern void Screen_ToggleFullScreen (void);
+/* the window is now w x h */
+extern void Screen_Resize (int w, int h);
 extern void Screen_ToggleRenderer ();
 extern void Nu_PutComplexStart ();
 extern void Nu_PutTriangle ();
@@ -84,6 +86,11 @@ extern void Nu_ComplexAbort ();
 extern void Nu_ZTreePush ();
 extern void Nu_ZTreePop ();
 
+/* The window. The picture is screen_w x screen_h, at (screen_x, screen_y) in
+ * it: they only differ in fullscreen, where the picture keeps its shape. */
+extern SDL_Window *sdl_window;
+extern int screen_x;
+extern int screen_y;
 extern int screen_w;
 extern int screen_h;
 extern int mouse_shown;

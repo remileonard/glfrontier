@@ -6,10 +6,10 @@ OBJS := fe2.s.o host.o \
 TARGET := frontier
 
 CFLAGS := -O3 -fomit-frame-pointer -Wall -Wno-unused -s \
-	`sdl-config --cflags` -DOGG_MUSIC
+	`sdl2-config --cflags` -DOGG_MUSIC
 
 LIBS := -lGL -lGLU -lvorbisfile -lvorbis -logg \
-	`sdl-config --libs`
+	`sdl2-config --libs`
 
 all: $(TARGET)
 

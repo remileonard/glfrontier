@@ -28,8 +28,10 @@ static unsigned short CtrlRGBPalette[16];
 
 unsigned long logscreen, logscreen2, physcreen, physcreen2;
 
-static SDL_Surface *sdlscrn;                             /* The SDL screen surface */
-static SDL_Surface *cursor;
+SDL_Window *sdl_window;
+static SDL_Renderer *renderer;
+static SDL_Texture *picture;
+static SDL_Texture *cursor;
 
 BOOL bGrabMouse = FALSE;                          /* Grab the mouse cursor in the window */
 BOOL bInFullScreen = FALSE;
@@ -46,47 +48,50 @@ int mouse_shown = 0;
 int screen_w = 320;
 int screen_h = 200;
 
-static void change_vidmode ()
-{
-	int modes;
-	const SDL_VideoInfo *info = SDL_GetVideoInfo ();
+/* the picture is always 320x200, SDL scales it to the window */
+int screen_x = 0;
+int screen_y = 0;
 
-	assert (info != NULL);
-	
-	modes = SDL_HWSURFACE | SDL_DOUBLEBUF | (bInFullScreen ? SDL_FULLSCREEN : 0);
-	
-	if ((sdlscrn = SDL_SetVideoMode (screen_w, screen_h, 16
-				/*info->vfmt->BitsPerPixel*/, modes)) == 0) {
-		fprintf (stderr, "Video mode set failed: %s\n", SDL_GetError ());
-		SDL_Quit ();
-		exit (-1);
-	}
+/* SDL converts mouse positions to those of the picture */
+void Screen_Resize (int w, int h)
+{
 }
 
 void Screen_Init(void)
 {
-	SDL_ShowCursor(SDL_DISABLE);
+	sdl_window = SDL_CreateWindow (PROG_NAME,
+			SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+			screen_w, screen_h, SDL_WINDOW_RESIZABLE);
+	if (sdl_window) renderer = SDL_CreateRenderer (sdl_window, -1, 0);
+	if (renderer) picture = SDL_CreateTexture (renderer, SDL_PIXELFORMAT_RGB565,
+			SDL_TEXTUREACCESS_STREAMING, 320, 200);
+	if (!picture) {
+		fprintf (stderr, "Cannot open the window: %s\n", SDL_GetError ());
+		SDL_Quit ();
+		exit (-1);
+	}
+	SDL_RenderSetLogicalSize (renderer, 320, 200);
+	screen_w = 320;
+	screen_h = 200;
 
-	change_vidmode ();
+	Input_ShowCursor (FALSE);
 
-	cursor = IMG_Load("cursor.png");
-	
-	/* Configure some SDL stuff: */
-	SDL_WM_SetCaption(PROG_NAME, "Frontier");
-	SDL_EventState(SDL_MOUSEMOTION, SDL_ENABLE);
-	SDL_EventState(SDL_MOUSEBUTTONDOWN, SDL_ENABLE);
-	SDL_EventState(SDL_MOUSEBUTTONUP, SDL_ENABLE);
+	cursor = IMG_LoadTexture (renderer, "cursor.png");
 }
 
 void Screen_UnInit(void)
 {
-	SDL_FreeSurface(cursor);
+	SDL_DestroyRenderer (renderer);	/* and its textures */
+	SDL_DestroyWindow (sdl_window);
 }
 
 void Screen_ToggleFullScreen ()
 {
+	if (SDL_SetWindowFullscreen (sdl_window, bInFullScreen ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP) < 0) {
+		fprintf (stderr, "Cannot toggle fullscreen: %s\n", SDL_GetError ());
+		return;
+	}
 	bInFullScreen = !bInFullScreen;
-	change_vidmode ();
 }
 
 static const unsigned char font_bmp[] = {
@@ -288,7 +293,8 @@ void Screen_ToggleRenderer ()
 static void draw_control_panel ()
 {
 	int x, y;
-	unsigned short *pixels;
+	static unsigned short picture_buf[320*200];
+	unsigned short *pixels = picture_buf;
 	unsigned char *scr = VideoRaster;
 	
 	/* this is a big fucking hack to make starsystem names
@@ -307,11 +313,6 @@ static void draw_control_panel ()
 	logscreen2 = y;
 	/****************************************************/
 	
-	if (SDL_MUSTLOCK(sdlscrn))
-		SDL_LockSurface(sdlscrn);
-
-	pixels = (unsigned int *) sdlscrn->pixels;
-
 	for (y = 0; y < 168; y++)
 		for (x = 0; x < 320; x++)
 			*pixels++ = MainRGBPalette[*scr++];
@@ -319,8 +320,9 @@ static void draw_control_panel ()
 		for (x = 0; x < 320; x++)
 			*pixels++ = CtrlRGBPalette[*scr++];
 
-	if (SDL_MUSTLOCK(sdlscrn))
-		SDL_UnlockSurface(sdlscrn);
+	SDL_UpdateTexture (picture, NULL, picture_buf, 320*2);
+	SDL_RenderClear (renderer);
+	SDL_RenderCopy (renderer, picture, NULL, NULL);
 }
 
 static void BuildRGBPalette(unsigned short *rgb, unsigned short *st, int len)
@@ -353,9 +355,12 @@ void Nu_DrawScreen ()
 
 	if (mouse_shown && in_mouse_mode()) {
 		SDL_Rect rect = { input.abs_x, input.abs_y, 0, 0 };
-		SDL_BlitSurface(cursor, NULL, sdlscrn, &rect);
+		if (cursor) {
+			SDL_QueryTexture (cursor, NULL, NULL, &rect.w, &rect.h);
+			SDL_RenderCopy (renderer, cursor, NULL, &rect);
+		}
 		mouse_shown = 0;
 	}
 
-	SDL_Flip(sdlscrn);
+	SDL_RenderPresent (renderer);
 }
