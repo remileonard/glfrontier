@@ -170,7 +170,7 @@ static const unsigned char font_bmp[] = {
 
 static int DrawChar (int col, int xoffset, char *scrline, int chr)
 {
-	const char *font_pos;
+	const unsigned char *font_pos;
 	char *pix;
 	int i;
 	
@@ -225,7 +225,7 @@ int queued_string_pos;
 void Nu_QueueDrawStr ()
 {
 	assert (queued_string_pos < MAX_QUEUED_STRINGS);
-	strncpy (queued_strings[queued_string_pos].str, GetReg (REG_A0) + STRam, 64);
+	strncpy ((char *)queued_strings[queued_string_pos].str, GetReg (REG_A0) + STRam, 64);
 	queued_strings[queued_string_pos].x = GetReg (REG_D1);
 	queued_strings[queued_string_pos].y = GetReg (REG_D2);
 	queued_strings[queued_string_pos++].col = GetReg (REG_D0);
@@ -348,7 +348,7 @@ void Nu_DrawScreen ()
 
 	y = logscreen2;
 	logscreen2 = physcreen;
-	DrawStr(280, 5, 15, mode_name(), 1);
+	DrawStr(280, 5, 15, (unsigned char *)mode_name(), 1);
 	logscreen2 = y;
 
 	draw_control_panel ();

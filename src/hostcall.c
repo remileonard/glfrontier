@@ -520,7 +520,7 @@ void Call_DrawStrShadowed()
 {
 	unsigned char *str;
 
-	str = GetReg(REG_A0) + STRam;
+	str = (unsigned char *)STRam + GetReg(REG_A0);
 
 	SetReg(REG_D1, DrawStr(
 					   GetReg(REG_D1), GetReg(REG_D2),
@@ -531,7 +531,7 @@ void Call_DrawStr()
 {
 	unsigned char *str;
 
-	str = GetReg(REG_A0) + STRam;
+	str = (unsigned char *)STRam + GetReg(REG_A0);
 
 	SetReg(REG_D1, DrawStr(
 					   GetReg(REG_D1), GetReg(REG_D2),
@@ -602,7 +602,7 @@ void Call_SetScreenBase()
 	Params -= SIZE_WORD;
 
 	VideoBase = STMemory_ReadLong(Params + SIZE_WORD);
-	VideoRaster = STRam + VideoBase;
+	VideoRaster = (unsigned char *)STRam + VideoBase;
 
 	for (i = 0; i < len_working_ext_pal; i++)
 	{
@@ -928,7 +928,7 @@ static void Call_Freaddir()
 	int p, i, attribs, len;
 	char name[MAX_FILENAME_LEN];
 	/* filename into buffer (a0), attributes d2, len d1 */
-	char full_path_shit[1024];
+	char full_path_shit[1024 + 1 + 256];
 	struct stat _stat;
 	struct dirent *dent = readdir(poodir);
 	if (dent == NULL)
@@ -939,9 +939,7 @@ static void Call_Freaddir()
 	strncpy(name, dent->d_name, MAX_FILENAME_LEN);
 	name[MAX_FILENAME_LEN - 1] = '\0';
 
-	strncpy(full_path_shit, cur_dir, 1024);
-	strncat(full_path_shit, "/", 1024);
-	strncat(full_path_shit, dent->d_name, 1024);
+	snprintf(full_path_shit, sizeof(full_path_shit), "%s/%s", cur_dir, dent->d_name);
 	stat(full_path_shit, &_stat);
 
 	len = _stat.st_size;

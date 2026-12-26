@@ -329,7 +329,7 @@ static const unsigned char font_bmp[] = {
 
 static int DrawChar (int col, int xoffset, char *scrline, int chr)
 {
-	const char *font_pos;
+	const unsigned char *font_pos;
 	char *pix;
 	int i;
 	
@@ -384,7 +384,7 @@ int queued_string_pos;
 void Nu_QueueDrawStr ()
 {
 	assert (queued_string_pos < MAX_QUEUED_STRINGS);
-	strncpy (queued_strings[queued_string_pos].str, GetReg (REG_A0) + STRam, 64);
+	strncpy ((char *)queued_strings[queued_string_pos].str, GetReg (REG_A0) + STRam, 64);
 	queued_strings[queued_string_pos].x = GetReg (REG_D1);
 	queued_strings[queued_string_pos].y = GetReg (REG_D2);
 	queued_strings[queued_string_pos++].col = GetReg (REG_D0);
@@ -966,8 +966,8 @@ static void lighting_on (float light_vec[4], int rgb444_light_col, int rgb444_ex
 		glColor3ui (obj_col[0], obj_col[1], obj_col[2]);
 	} else {
 		glLightfv (GL_LIGHT0, GL_POSITION, light_vec);
-		glLightiv (GL_LIGHT0, GL_DIFFUSE, light_col);
-		glLightiv (GL_LIGHT0, GL_AMBIENT, obj_col);
+		glLightiv (GL_LIGHT0, GL_DIFFUSE, (const GLint *)light_col);
+		glLightiv (GL_LIGHT0, GL_AMBIENT, (const GLint *)obj_col);
 		glEnable (GL_LIGHTING);
 		glEnable (GL_LIGHT0);
 	}

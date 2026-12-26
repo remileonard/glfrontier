@@ -148,7 +148,10 @@ void load_binfile (const char *bin_filename)
 	len = ftell (f);
 	fseek (f, 0, SEEK_SET);
 	assert (len+LOAD_BASE < MEM_SIZE);
-	fread (m68kram+LOAD_BASE, 1, len, f);
+	if (fread (m68kram+LOAD_BASE, 1, len, f) != len) {
+		fprintf (stderr, "Error reading 68k-binary '%s'\n", bin_filename);
+		exit (-2);
+	}
 	fclose (f);
 	
 	buf_pos = LOAD_BASE + 2;

@@ -271,7 +271,7 @@ void c_begin (const char *src_filename, const char *bin_filename)
 	}
 
 	cout ("int Init680x0 () {\n");
-	cln ("STRam = &m68kram[0];");
+	cln ("STRam = (char *) &m68kram[0];");
 	cln ("load_binfile (\"%s\");", bin_filename);
 	cln ("return 0;\n");
 	cout ("}\n");

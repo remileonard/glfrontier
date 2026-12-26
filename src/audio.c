@@ -187,7 +187,7 @@ void Audio_CallBack(void *userdata, Uint8 *pDestBuffer, int len)
 	short sample;
 	BOOL playing = FALSE;
 	
-	pBuffer = pDestBuffer;
+	pBuffer = (Sint8 *)pDestBuffer;
 	
 	for (i=0; i<MAX_CHANNELS; i++) {
 		if (wav_channels[i].buf != NULL) {
@@ -271,7 +271,7 @@ void check_sample_format (SDL_AudioSpec *spec, Uint8 **buf, int *len, const char
 		}
 		*len *= 2;
 		SDL_FreeWAV (old_buf);
-		*buf = (char *)new_buf;
+		*buf = (Uint8 *)new_buf;
 	} else if (spec->format != AUDIO_S16) {
 		printf ("Sample %s is not 16-bit-signed or 8-bit unsigned. Ignoring.", filename);
 		SDL_FreeWAV (*buf);
@@ -332,7 +332,7 @@ void Audio_Init(void)
   for (i=0; i<MAX_SAMPLES; i++) {
 	  snprintf (filename, sizeof (filename), "sfx/sfx_%02d.wav", i);
 	  if (SDL_LoadWAV (Paths_Resource (filename), &desiredAudioSpec, &sfx_buf[i].buf,
-				  &sfx_buf[i].buf_len) == NULL) {
+				  (Uint32 *)&sfx_buf[i].buf_len) == NULL) {
 	  	printf ("Error loading %s: %s\n", filename, SDL_GetError ());
 		sfx_buf[i].buf = NULL;
 	  }

@@ -188,9 +188,13 @@ target_include_directories(frontier PRIVATE
 # never overflows, and loops relying on the flag ('add.l d0,d0 / bvc', in
 # the planet projection code among others) then never end. -fwrapv makes
 # signed arithmetic wrap around, like the 68000's does.
+#
+# -fno-common: otherwise the macOS linker picks the alignment of the big
+# arrays (the 68k memory) from their size, and warns that it is too much.
 target_compile_options(frontier PRIVATE
 	-Wall -Wno-unused
 	-fwrapv
+	-fno-common
 )
 
 # lets a build run from its build directory find sfx/ etc. (see src/paths.c)
