@@ -15,6 +15,7 @@ void Call_GetMouseInput()
 {
 	short *mouse_mov, *mouse_abs;
 	unsigned long params;
+	int buttons, x, y;
 
 	params = GetReg(REG_A7);
 	params -= SIZE_WORD;
@@ -35,15 +36,23 @@ void Call_GetMouseInput()
 	mouse_mov[0] = SDL_SwapBE16(SDL_SwapBE16(mouse_mov[0]) + input.motion_x);
 	mouse_mov[1] = SDL_SwapBE16(SDL_SwapBE16(mouse_mov[1]) + input.motion_y);
 
-	mouse_abs[0] = SDL_SwapBE16(320 * input.abs_x / screen_w);
-	mouse_abs[1] = SDL_SwapBE16(200 * input.abs_y / screen_h);
-
-	// if (input.mbuf_head != input.mbuf_tail) {
-	//	mouse_mov[2] = SDL_SwapBE16 (0xf8 | input.mousebut_buf [input.mbuf_head++]);
-	//	input.mbuf_head %= SIZE_KEYBUF;
-	// } else {
-	mouse_mov[2] = SDL_SwapBE16(0xf8 | input.cur_mousebut_state);
-	//}
+	/* One change of the buttons at a time, so that a click shorter than the
+	 * time between two calls (20ms) is not missed, and lands where it was
+	 * made even if the pointer has moved since */
+	if (input.mbuf_head != input.mbuf_tail) {
+		buttons = input.mousebut_buf[input.mbuf_head].buttons;
+		x = input.mousebut_buf[input.mbuf_head].x;
+		y = input.mousebut_buf[input.mbuf_head].y;
+		input.mbuf_head++;
+		input.mbuf_head %= SIZE_MOUSEBUF;
+	} else {
+		buttons = input.cur_mousebut_state;
+		x = input.abs_x;
+		y = input.abs_y;
+	}
+	mouse_abs[0] = SDL_SwapBE16(320 * x / screen_w);
+	mouse_abs[1] = SDL_SwapBE16(200 * y / screen_h);
+	mouse_mov[2] = SDL_SwapBE16(0xf8 | buttons);
 
 	input.motion_x = input.motion_y = 0;
 }
@@ -100,6 +109,14 @@ void Input_ShowCursor(BOOL show)
 	Input_UpdateGrab();
 }
 
+static void queue_mouse_buttons()
+{
+	input.mousebut_buf[input.mbuf_tail].buttons = input.cur_mousebut_state;
+	input.mousebut_buf[input.mbuf_tail].x = input.abs_x;
+	input.mousebut_buf[input.mbuf_tail].y = input.abs_y;
+	input.mbuf_tail = (input.mbuf_tail + 1) % SIZE_MOUSEBUF;
+}
+
 void Input_MousePress(int button)
 {
 	if (button == SDL_BUTTON_RIGHT) {
@@ -111,8 +128,7 @@ void Input_MousePress(int button)
 	}
 	Input_UpdateGrab();
 
-	input.mousebut_buf[input.mbuf_tail++] = input.cur_mousebut_state;
-	input.mbuf_tail %= SIZE_MOUSEBUF;
+	queue_mouse_buttons();
 }
 
 void Input_MouseRelease(int button)
@@ -124,8 +140,7 @@ void Input_MouseRelease(int button)
 	} else {
 		return;
 	}
-	input.mousebut_buf[input.mbuf_tail++] = input.cur_mousebut_state;
-	input.mbuf_tail %= SIZE_MOUSEBUF;
+	queue_mouse_buttons();
 
 	Input_UpdateGrab();
 }
