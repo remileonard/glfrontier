@@ -52,6 +52,7 @@ int GetReg (int reg);
 #define SetZFlag(val) nZ = !(val)
 
 void FlagException (int num);
+int TakeException (int num);
 void load_binfile (const char *bin_filename);
 
 #ifdef M68K_DEBUG

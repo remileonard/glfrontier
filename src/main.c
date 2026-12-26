@@ -289,8 +289,16 @@ void Main_UnInit(void)
 
 static Uint32 vbl_callback (Uint32 interval, void *param)
 {
+	static Uint32 next;
+	Uint32 now = SDL_GetTicks ();
+
 	FlagException (0);
-	return 20;
+
+	/* Always asking for 20ms adds up the delays, and the game gets late on
+	 * the music: aim at a time instead. Do not catch up a long pause. */
+	next += 20;
+	if ((Sint32) (now - next) > 200 || (Sint32) (next - now) > 40) next = now + 20;
+	return (Sint32) (next - now) > 0 ? next - now : 1;
 }
 
 void sig_handler (int signum)

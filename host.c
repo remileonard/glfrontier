@@ -88,12 +88,32 @@ int GetXFlag () { return X; }
 void SetZFlag (char val) { nZ = !val; }
 */
 
+/* Exceptions are flagged by other threads (the 50Hz timer) and taken by the
+ * one running the 68k code, hence the atomic operations. Losing count left
+ * the vblank pending for good, and the game clock running wild. */
 void FlagException (int num)
 {
 	if (exception_handlers[num]) {
-		exceptions_pending |= 1<<num;
-		exceptions_pending_nums[num]++;
+		__atomic_add_fetch (&exceptions_pending_nums[num], 1, __ATOMIC_SEQ_CST);
+		__atomic_or_fetch (&exceptions_pending, 1<<num, __ATOMIC_SEQ_CST);
 	}
+}
+
+/* Is there an exception 'num' to handle? If so, it is taken off the count. */
+int TakeException (int num)
+{
+	int left = __atomic_sub_fetch (&exceptions_pending_nums[num], 1, __ATOMIC_SEQ_CST);
+
+	if (left > 0) return 1;
+
+	__atomic_and_fetch (&exceptions_pending, ~(1<<num), __ATOMIC_SEQ_CST);
+	/* flagged with none to take, just after the last one was taken */
+	if (left < 0) __atomic_add_fetch (&exceptions_pending_nums[num], 1, __ATOMIC_SEQ_CST);
+	/* flagged again in the meantime: the line above may have hidden it */
+	if (__atomic_load_n (&exceptions_pending_nums[num], __ATOMIC_SEQ_CST) > 0)
+		__atomic_or_fetch (&exceptions_pending, 1<<num, __ATOMIC_SEQ_CST);
+
+	return left == 0;
 }
 
 /* bin loader (in-place) ------------------------------------------------------- */

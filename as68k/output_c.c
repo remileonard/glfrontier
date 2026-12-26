@@ -376,11 +376,8 @@ void c_end (const char *src_filename)
 	
 	cout ("handle_exception:\n");
 	cln ("for (i=0; i<32; i++) {");
-	cln ("	if (exceptions_pending & ((1<<i))) {");
+	cln ("	if ((exceptions_pending & (1<<i)) && TakeException (i)) {");
 	cln ("		jdest = exception_handlers[i];");
-	cln ("		if (!--exceptions_pending_nums[i]) {");
-	cln ("			exceptions_pending ^= 1<<i;");
-	cln ("		}");
 	/* save flags */
 	cln ("		bN=N; bnZ=nZ; bV=V; bC=C; bX=X;");
 	cln ("		goto jumptable;");
