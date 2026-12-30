@@ -145,14 +145,14 @@ endif()
 configure_file(${GEN68K_DIR}/fe2.s.bin ${CMAKE_BINARY_DIR}/fe2.s.bin COPYONLY)
 configure_file(${GEN68K_DIR}/fe2.s.bin ${CMAKE_SOURCE_DIR}/fe2.s.bin COPYONLY)
 
-set(FRONTIER_SOURCES
+# All of the game but its main(), shared by the game and tools/explorer.c
+set(ENGINE_SOURCES
 	host.c
 	${GEN68K_DIR}/fe2.s.c
 	${GEN_SOURCES}
 	src/audio.c
 	src/hostcall.c
 	src/keymap.c
-	src/main.c
 	src/shortcut.c
 	src/input.c
 	src/joystick.c
@@ -161,12 +161,14 @@ set(FRONTIER_SOURCES
 )
 
 if(WITH_GL)
-	list(APPEND FRONTIER_SOURCES src/gl.c src/planet.c)
+	list(APPEND ENGINE_SOURCES src/gl.c src/planet.c)
 else()
-	list(APPEND FRONTIER_SOURCES src/soft.c)
+	list(APPEND ENGINE_SOURCES src/soft.c)
 endif()
 
-add_executable(frontier ${FRONTIER_SOURCES})
+add_library(engine OBJECT ${ENGINE_SOURCES})
+add_executable(frontier src/main.c)
+target_link_libraries(frontier PRIVATE engine)
 
 # The 68k program itself is one 3 MB function, little more than calls to
 # those in gen/. Optimizing it takes clang about a minute, for a gain of a
@@ -176,7 +178,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "Clang")
 	set_source_files_properties(${GEN68K_DIR}/fe2.s.c PROPERTIES COMPILE_OPTIONS "-O0")
 endif()
 
-target_include_directories(frontier PRIVATE
+target_include_directories(engine PUBLIC
 	${CMAKE_SOURCE_DIR}
 	${CMAKE_SOURCE_DIR}/src
 	${GEN68K_DIR}
@@ -191,7 +193,7 @@ target_include_directories(frontier PRIVATE
 #
 # -fno-common: otherwise the macOS linker picks the alignment of the big
 # arrays (the 68k memory) from their size, and warns that it is too much.
-target_compile_options(frontier PRIVATE
+target_compile_options(engine PUBLIC
 	-Wall -Wno-unused
 	-fwrapv
 	-fno-common
@@ -201,7 +203,7 @@ target_compile_options(frontier PRIVATE
 set_source_files_properties(src/paths.c PROPERTIES
 	COMPILE_DEFINITIONS "FRONTIER_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\"")
 
-target_link_libraries(frontier PRIVATE
+target_link_libraries(engine PUBLIC
 	PkgConfig::SDL2
 	PkgConfig::VORBISFILE
 	PkgConfig::VORBIS
@@ -211,22 +213,28 @@ target_link_libraries(frontier PRIVATE
 # gl.c / hostcall.c use sqrt, sin, cos... from libm, which is a separate
 # library on Linux (it is part of libSystem on macOS).
 if(UNIX AND NOT APPLE)
-	target_link_libraries(frontier PRIVATE m)
+	target_link_libraries(engine PUBLIC m)
 endif()
 
 if(WITH_OGG_MUSIC)
-	target_compile_definitions(frontier PRIVATE OGG_MUSIC)
+	target_compile_definitions(engine PUBLIC OGG_MUSIC)
 endif()
 
 if(WITH_GL)
-	target_compile_definitions(frontier PRIVATE WITH_GL)
-	target_link_libraries(frontier PRIVATE OpenGL::GL OpenGL::GLU)
+	target_compile_definitions(engine PUBLIC WITH_GL)
+	target_link_libraries(engine PUBLIC OpenGL::GL OpenGL::GLU)
 	if(APPLE)
 		# The renderer intentionally uses legacy fixed-function OpenGL.
-		target_compile_definitions(frontier PRIVATE GL_SILENCE_DEPRECATION)
+		target_compile_definitions(engine PUBLIC GL_SILENCE_DEPRECATION)
 	endif()
 else()
-	target_link_libraries(frontier PRIVATE PkgConfig::SDL2_IMAGE)
+	target_link_libraries(engine PUBLIC PkgConfig::SDL2_IMAGE)
+endif()
+
+# --- explorer: the galaxy and the 3D models, outside of the game ----------
+if(WITH_GL)
+	add_executable(explorer tools/explorer.c)
+	target_link_libraries(explorer PRIVATE engine)
 endif()
 
 # --- macOS application bundle, made by 'cmake --install' -------------------

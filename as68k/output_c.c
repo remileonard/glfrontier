@@ -276,10 +276,12 @@ void c_begin (const char *src_filename, const char *bin_filename)
 	cln ("return 0;\n");
 	cout ("}\n");
 	
-	cout ("void Start680x0 ()\n{\n");
-	cout ("\ts32 i, jdest = 0x1c;\n");
-	cout ("\tRegs[15]._u32 = MEM_SIZE;\n\n");
+	/* Run the 68k code from address 'jdest', until it jumps to address 0.
+	 * With a zero as return address on the stack, that calls a routine. */
+	cout ("void Call680x0 (s32 jdest)\n{\n");
+	cout ("\ts32 i;\n\n");
 	cout ("jumptable:\n\tswitch (jdest) {\n");
+	cout ("\tcase (0x0):\n\t\tgoto end_;\n");
 }
 
 void c_end (const char *src_filename)
@@ -387,7 +389,12 @@ void c_end (const char *src_filename)
 	cln ("jdest = rdest;");
 	cln ("goto jumptable;\n");
 	
-	cout ("end_:\treturn;\n}\n");
+	cout ("end_:\treturn;\n}\n\n");
+
+	cout ("void Start680x0 ()\n{\n");
+	cln ("Regs[15]._u32 = MEM_SIZE;");
+	cln ("Call680x0 (0x1c);");
+	cout ("}\n");
 
 	fclose (c_out);
 	

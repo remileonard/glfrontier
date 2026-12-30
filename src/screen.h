@@ -94,6 +94,15 @@ extern int screen_y;
 extern int screen_w;
 extern int screen_h;
 extern int mouse_shown;
+
+/* For tools/explorer.c. Draw no more than this many primitives of the 3D
+ * view, in painting order (-1: all of them)... */
+extern int debug_prim_limit;
+/* ...how many there were, and what the last one was (see Nu_PrimName) */
+extern int debug_prim_count, debug_prim_last;
+extern const char *Nu_PrimName (int type);
+/* called with the picture complete, just before it is shown */
+extern void (*before_swap) (void);
 extern float hack;
 
 #endif  /* ifndef HATARI_SCREEN_H */

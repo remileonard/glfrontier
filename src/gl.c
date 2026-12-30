@@ -2471,6 +2471,27 @@ NU_DRAWFUNC nu_drawfuncs[NU_MAX] = {
  */
 static void draw_3dview (struct ZNode *node);
 
+int debug_prim_limit = -1;
+int debug_prim_count, debug_prim_last;
+void (*before_swap) (void);
+
+const char *Nu_PrimName (int type)
+{
+	static const char *names[NU_MAX] = {
+		"-", "triangle", "quad", "line", "bezier line", "teardrop",
+		"-", "complex shape", "-", "-", "-", "twinkly circle", "planet",
+		"circle", "cylinder", "blob", "oval", "point", "2D line", "-",
+		"atmosphere"
+	};
+	return type > 0 && type < NU_MAX && names[type] ? names[type] : "-";
+}
+
+static int is_whole_primitive (int fnum)
+{
+	return fnum != NU_COMPLEX_SNEXT && fnum != NU_COMPLEX_END &&
+		fnum != NU_COMPLEX_INNER && fnum != NU_COMPLEX_BEZIER;
+}
+
 static void Nu_DrawPrimitive (void *data)
 {
 	int fnum;
@@ -2482,6 +2503,11 @@ static void Nu_DrawPrimitive (void *data)
 		if (fnum == NU_SUBTREE) {
 			draw_3dview (subtree_root[znode_rdlong (&data)]);
 			continue;
+		}
+		if (is_whole_primitive (fnum)) {
+			if (debug_prim_limit >= 0 && debug_prim_count >= debug_prim_limit) return;
+			debug_prim_count++;
+			debug_prim_last = fnum;
 		}
 		nu_drawfuncs[fnum] (&data);
 	}
@@ -2559,6 +2585,7 @@ void Nu_DrawScreen ()
 	if (znode_cur) end_node ();
 	//printf ("Frame: %d znodes.\n", znode_buf_pos);
 	planet_ground_seen = 0;
+	debug_prim_count = debug_prim_last = 0;
 	draw_3dview (znode_start);
 	in_atmosphere = planet_ground_seen;
 	//fprintf (stderr, "\n");
@@ -2574,6 +2601,7 @@ void Nu_DrawScreen ()
 		Input_ShowCursor (FALSE);
 	}
 	draw_control_panel ();
+	if (before_swap) before_swap ();
 	glFlush ();
 	
 	SDL_GL_SwapWindow (sdl_window);

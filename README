@@ -90,3 +90,17 @@ Bug reports, patches, legal threats welcome.
 -- 
 t-morton@blueyonder.co.uk
 
+
+Explorer:
+~~~~~~~~~
+
+The CMake build also makes 'explorer', to look at the galaxy, the star
+systems and the 3D models outside of the game. It calls the routines of the
+game itself, so what it shows is what the game does. Press H for the keys,
+and see 'explorer --help': some options print lists, others are there to
+test the renderer (any model from any angle, OpenGL or original renderer,
+stopping after so many primitives, saving the picture):
+
+$ build/explorer --star Lave
+$ build/explorer --bodies 0,0,0
+$ build/explorer --model 26 --renderer old --shot cobra.bmp
