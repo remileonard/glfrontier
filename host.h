@@ -28,7 +28,12 @@ union Reg {
 };
 
 /* m68000 state ----------------------------------------------------- */
-extern s8 m68kram[MEM_SIZE];
+/* The 68000 only has 24 address lines: whatever it is given, an address is
+ * within 16 MB. Models can lead the engine to a senseless one, which did no
+ * harm to the original. (What is not used takes no memory.) */
+#define ADDRESS_SPACE	(1<<24)
+#define M68K_ADDR(pos)	((u32)(pos) & (ADDRESS_SPACE-1))
+extern s8 m68kram[ADDRESS_SPACE + 4];
 extern union Reg Regs[16];
 /* status flags */
 /* it is an optimisation that instead of having a Z (zero) flag we have
@@ -144,42 +149,42 @@ static inline s32 rdlong (u32 pos)
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,4);
 #endif /* M68K_DEBUG */
-	return do_get_mem_long ((u32 *)(m68kram+pos));
+	return do_get_mem_long ((u32 *)(m68kram+M68K_ADDR (pos)));
 }
 static inline s16 rdword (u32 pos)
 {
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,2);
 #endif /* M68K_DEBUG */
-	return do_get_mem_word ((u16 *)(m68kram+pos));
+	return do_get_mem_word ((u16 *)(m68kram+M68K_ADDR (pos)));
 }
 static inline s8 rdbyte (u32 pos)
 {
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,1);
 #endif /* M68K_DEBUG */
-	return do_get_mem_byte ((u8 *)(m68kram+pos));
+	return do_get_mem_byte ((u8 *)(m68kram+M68K_ADDR (pos)));
 }
 static inline void wrbyte (u32 pos, int val)
 {
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,1);
 #endif /* M68K_DEBUG */
-	do_put_mem_byte ((u8 *)(m68kram+pos), (u8)val);
+	do_put_mem_byte ((u8 *)(m68kram+M68K_ADDR (pos)), (u8)val);
 }
 static inline void wrword (u32 pos, int val)
 {
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,2);
 #endif /* M68K_DEBUG */
-	do_put_mem_word ((u16 *)(m68kram+pos), (u16)val);
+	do_put_mem_word ((u16 *)(m68kram+M68K_ADDR (pos)), (u16)val);
 }
 static inline void wrlong (u32 pos, int val)
 {
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,4);
 #endif /* M68K_DEBUG */
-	do_put_mem_long ((u32 *)(m68kram+pos), (u32)val);
+	do_put_mem_long ((u32 *)(m68kram+M68K_ADDR (pos)), (u32)val);
 }
 
 #ifdef M68K_DEBUG

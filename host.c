@@ -12,7 +12,7 @@ int line_no;
 # endif /* M68K_DEBUG */
 
 /* m68000 state ----------------------------------------------------- */
-s8 m68kram[MEM_SIZE];
+s8 m68kram[ADDRESS_SPACE + 4];
 union Reg Regs[16];
 /* status flags */
 /* it is an optimisation that instead of having a Z (zero) flag we have
@@ -41,42 +41,42 @@ int MemReadLong (p68K pos)
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,4);
 #endif /* M68K_DEBUG */
-	return do_get_mem_long ((u32 *)(m68kram+pos));
+	return do_get_mem_long ((u32 *)(m68kram+M68K_ADDR (pos)));
 }
 short MemReadWord (p68K pos)
 {
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,2);
 #endif /* M68K_DEBUG */
-	return do_get_mem_word ((u16 *)(m68kram+pos));
+	return do_get_mem_word ((u16 *)(m68kram+M68K_ADDR (pos)));
 }
 char MemReadByte (p68K pos)
 {
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,1);
 #endif /* M68K_DEBUG */
-	return do_get_mem_byte ((u8 *)(m68kram+pos));
+	return do_get_mem_byte ((u8 *)(m68kram+M68K_ADDR (pos)));
 }
 void MemWriteByte (p68K pos, int val)
 {
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,1);
 #endif /* M68K_DEBUG */
-	do_put_mem_byte ((u8 *)(m68kram+pos), (u8)val);
+	do_put_mem_byte ((u8 *)(m68kram+M68K_ADDR (pos)), (u8)val);
 }
 void MemWriteWord (p68K pos, int val)
 {
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,2);
 #endif /* M68K_DEBUG */
-	do_put_mem_word ((u16 *)(m68kram+pos), (u16)val);
+	do_put_mem_word ((u16 *)(m68kram+M68K_ADDR (pos)), (u16)val);
 }
 void MemWriteLong (p68K pos, int val)
 {
 #ifdef M68K_DEBUG
 	BOUNDS_CHECK (pos,4);
 #endif /* M68K_DEBUG */
-	do_put_mem_long ((u32 *)(m68kram+pos), (u32)val);
+	do_put_mem_long ((u32 *)(m68kram+M68K_ADDR (pos)), (u32)val);
 }
 
 /*

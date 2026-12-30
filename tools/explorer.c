@@ -57,11 +57,14 @@ extern void Nu_DrawScreen ();
 
 static s32 stack_top;
 
-/* Some models are parts of others, never shown on their own, and the
- * original renderer can loop for ever on them: give up after 2 seconds. */
+/* Some models are parts of others, never shown on their own: they use points
+ * of the whole that are not there. The original renderer can loop for ever on
+ * them, or jump anywhere, which aborts: give up then, or after 2 seconds. */
 static sigjmp_buf too_long;
 static pthread_t main_thread;
 static int stuck;
+/* the memory of the 68k once started, to put back after that */
+static s8 *fresh_ram;
 
 static void on_alarm (int sig)
 {
@@ -69,6 +72,8 @@ static void on_alarm (int sig)
 	if (!pthread_equal (pthread_self (), main_thread)) pthread_kill (main_thread, sig);
 	else siglongjmp (too_long, 1);
 }
+
+static void on_abort (int sig) { siglongjmp (too_long, 1); }
 
 static void call68k_with_a6 (s32 routine, s32 a6)
 {
@@ -83,10 +88,16 @@ static void call68k_with_a6 (s32 routine, s32 a6)
 	if (!timed) Call680x0 (routine);
 	else if (!sigsetjmp (too_long, 1)) {
 		signal (SIGALRM, on_alarm);
+		signal (SIGABRT, on_abort);
 		alarm (2);
 		Call680x0 (routine);
 		alarm (0);
-	} else stuck = 1;
+	} else {
+		alarm (0);
+		stuck = 1;
+		if (fresh_ram) memcpy (m68kram, fresh_ram, MEM_SIZE);
+	}
+	signal (SIGABRT, SIG_DFL);
 }
 
 static void call68k (s32 routine) { call68k_with_a6 (routine, A6_BASE); }
@@ -138,6 +149,9 @@ static void boot ()
 	call68k (__DL45c22_UseMainGameData);
 	call68k (__DL41a3a_SetDefaultPalette);
 	wrbyte (A6_BASE + A6_GAMELOOP_FLAGS, 0);
+
+	fresh_ram = malloc (MEM_SIZE);
+	if (fresh_ram) memcpy (fresh_ram, m68kram, MEM_SIZE);
 }
 
 /* ---- text ----------------------------------------------------------- */
@@ -202,6 +216,7 @@ static void end_frame ()
 /* ---- objects -------------------------------------------------------- */
 
 #define OBJ_SIZE	286
+#define STACK_USED	0x2000	/* below them, by the models */
 #define OBJ_VARS	114	/* words the models read: animations, gear... */
 #define NUM_VARS	32
 
@@ -341,6 +356,8 @@ static void put_object ()
 	wrword (__DL60e2_lighting_vector + 4, (int) (32512.0f * cosf (obj.sun_yaw) * cosf (obj.sun_pitch)));
 	for (i = 0; i < 8; i++) wrword (__DL60f6_light_tint_table + 2*i, tints[i]);
 
+	/* what a part lacks is then the same every time: nothing */
+	memset (m68kram + o - STACK_USED, 0, STACK_USED);
 	A(7) = o;
 	A(3) = viewer;
 	call68k_with_a6 (__DL390f2, o);

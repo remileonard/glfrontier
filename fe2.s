@@ -14283,7 +14283,7 @@ L3b6b4:
 		* MARKER orange (see sirius logo)
 		move.l	d0,-(a7)
 		move.w	#$f70,d0
-		hcall	#Nu_PutColoredPoint
+		*hcall	#Nu_PutColoredPoint
 		move.l	(a7)+,d0
 	l3b6cc:	movea.l	a0,a1
 		move.l	a1,-172(a6)
@@ -14459,7 +14459,7 @@ L3b8a8:
 		* MARKER red
 		move.l	d0,-(a7)
 		move.w	#$f00,d0
-		hcall	#Nu_PutColoredPoint
+		*hcall	#Nu_PutColoredPoint
 		move.l	(a7)+,d0
 		
 		cmpi.l	#$40,12(a0)
@@ -14554,7 +14554,7 @@ L3b9aa_FilledOvalThingy:
 		* MARKER dark green
 		move.l	d0,-(a7)
 		move.w	#$070,d0
-		hcall	#Nu_PutColoredPoint
+		*hcall	#Nu_PutColoredPoint
 		move.l	(a7)+,d0
 	
 		cmpi.l	#$40,12(a0)
