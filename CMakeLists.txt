@@ -178,10 +178,12 @@ if(CMAKE_C_COMPILER_ID MATCHES "Clang")
 	set_source_files_properties(${GEN68K_DIR}/fe2.s.c PROPERTIES COMPILE_OPTIONS "-O0")
 endif()
 
+# gen68k first: builds older than it left a fixups.h, ignored by git, at the
+# top of the source tree, with addresses that are not right any more.
 target_include_directories(engine PUBLIC
+	${GEN68K_DIR}
 	${CMAKE_SOURCE_DIR}
 	${CMAKE_SOURCE_DIR}/src
-	${GEN68K_DIR}
 )
 
 # -fwrapv: the C translation of the 68k code computes the overflow flag
