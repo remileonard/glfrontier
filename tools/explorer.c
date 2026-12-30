@@ -1212,8 +1212,10 @@ int main (int argc, char *argv[])
 		draw ();
 		before_swap = save_shot;
 		draw ();
-		SDL_Quit ();
-		return 0;
+		/* Not SDL_Quit: Mesa's software renderer sometimes hangs when
+		 * closed so soon, and this is made to be run from scripts. */
+		fflush (NULL);
+		_exit (0);
 	}
 
 	for (;;) {

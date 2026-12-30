@@ -62,6 +62,7 @@ extern void Nu_PutLine ();
 extern void Nu_PutPoint ();
 extern void Nu_PutTwinklyCircle ();
 extern void Nu_PutCircle ();
+extern void Nu_PutSphere ();
 extern void Nu_PutColoredPoint ();
 extern void Nu_PutBezierLine ();
 extern void Nu_ComplexStart ();

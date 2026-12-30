@@ -1088,7 +1088,8 @@ HOSTCALL hcalls[] = {
 	Nu_Put2DLine,
 	Nu_ComplexAbort,
 	Nu_ZTreePush,
-	Nu_ZTreePop
+	Nu_ZTreePop,
+	Nu_PutSphere
 #else
 	not_available,
 	not_available,
@@ -1110,6 +1111,7 @@ HOSTCALL hcalls[] = {
 	not_available,
 	not_available,
 	Nu_IsGLRenderer,
+	not_available,
 	not_available,
 	not_available,
 	not_available,

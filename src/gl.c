@@ -790,6 +790,7 @@ enum NuPrimitive {
 	NU_2DLINE,
 	NU_SUBTREE,
 	NU_ATMOSPHERE,
+	NU_SPHERE,
 	NU_MAX
 };
 
@@ -932,42 +933,48 @@ void Nu_3DViewInit ()
 	ztree_depth = 0;
 }
 
+static void rgb444_to_float (int rgb444, float col[4])
+{
+	col[0] = ((rgb444 >> 8) & 0xf) / 15.0f;
+	col[1] = ((rgb444 >> 4) & 0xf) / 15.0f;
+	col[2] = (rgb444 & 0xf) / 15.0f;
+	col[3] = 1.0f;
+}
+
+/* Like the engine: the colour of the object, plus some more on the side of
+ * the light. */
 static void lighting_on (float light_vec[4], int rgb444_light_col, int rgb444_extra_col, int rgb444_obj_col)
 {
-	bool do_not_light;
-	unsigned int extra_col[4], obj_col[4], light_col[4];
-
-	do_not_light = rgb444_obj_col & (1<<8);
-	
+	static const float white[4] = { 1, 1, 1, 1 }, black[4] = { 0, 0, 0, 1 };
 	/* object color bit 0x8 set means DO NOT LIGHT */
-	if (do_not_light) {
-		rgb444_obj_col ^= (1<<8);
-	} else {
-		split_rgb444i (rgb444_light_col, &light_col[0], &light_col[1], &light_col[2]);
-		light_col[3] = 0;
-		light_vec[3] = 0.0f;
-	}
+	bool do_not_light = (rgb444_obj_col & (1<<8)) != 0;
+	float extra_col[4], obj_col[4], light_col[4];
+	int i;
 
+	rgb444_to_float (rgb444_obj_col & 0xeee, obj_col);
 	if (rgb444_obj_col & (1<<4)) {
-		rgb444_obj_col ^= (1<<4);
-		split_rgb444i (rgb444_obj_col, &obj_col[0], &obj_col[1], &obj_col[2]);
-		split_rgb444i (rgb444_extra_col, &extra_col[0], &extra_col[1], &extra_col[2]);
-		obj_col[0] += extra_col[0];
-		obj_col[1] += extra_col[1];
-		obj_col[2] += extra_col[2];
-	} else {
-		split_rgb444i (rgb444_obj_col, &obj_col[0], &obj_col[1], &obj_col[2]);
+		rgb444_to_float (rgb444_extra_col, extra_col);
+		for (i=0; i<3; i++) obj_col[i] += extra_col[i];
 	}
-	obj_col[3] = 0;
 
 	if (do_not_light) {
 		glDisable (GL_LIGHTING);
 		glDisable (GL_LIGHT0);
-		glColor3ui (obj_col[0], obj_col[1], obj_col[2]);
+		glColor3fv (obj_col);
 	} else {
+		rgb444_to_float (rgb444_light_col, light_col);
+		light_vec[3] = 0.0f;
+		/* a direction in the view: not to turn with the object */
+		glPushMatrix ();
+		glLoadIdentity ();
 		glLightfv (GL_LIGHT0, GL_POSITION, light_vec);
-		glLightiv (GL_LIGHT0, GL_DIFFUSE, (const GLint *)light_col);
-		glLightiv (GL_LIGHT0, GL_AMBIENT, (const GLint *)obj_col);
+		glPopMatrix ();
+		glLightfv (GL_LIGHT0, GL_DIFFUSE, light_col);
+		glLightfv (GL_LIGHT0, GL_SPECULAR, black);
+		glLightfv (GL_LIGHT0, GL_AMBIENT, obj_col);
+		/* by default a material only shows 20% of the ambient light */
+		glMaterialfv (GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE, white);
+		glLightModelfv (GL_LIGHT_MODEL_AMBIENT, black);
 		glEnable (GL_LIGHTING);
 		glEnable (GL_LIGHT0);
 	}
@@ -1288,7 +1295,7 @@ void Nu_DrawComplexEnd (void **data)
 		glMatrixMode (GL_MODELVIEW);
 		glPopMatrix ();
 	} else if (use_renderer == R_GLWIRE) {
-		glVertex3dv (tess_vertices[0]);
+		if (tess_vpos) glVertex3dv (tess_vertices[0]);
 		glEnd ();
 	}
 }
@@ -1418,67 +1425,47 @@ void Nu_PutTeardrop ()
 	znode_wrvertex (GetReg (REG_A0)+4);
 	znode_wrvertex (GetReg (REG_A1)+4);
 	znode_wrcolor (GetReg (REG_D6));
+	/* how wide it looks, in 1/256 of its distance */
+	znode_wrlong (GetReg (REG_D7) & 0xffff);
 }
+/* As L3bc46_ProjectThrust does: a bezier curve from the point and back to it,
+ * going around the round end. It always faces the viewer, so it is worked
+ * out on a plane across the view, at the distance of the round end. */
 void Nu_DrawTeardrop (void **data)
 {
 	int i;
 	float delta;
 	GLfloat ctrlpoints[4][3];
-	GLfloat dir[3], ppd[3];
+	GLfloat end[3], tip[3];
 	GLdouble out[3];
+	float dx, dy, len, width, along, across;
 	int r, g, b;
 
-#define TD_STRETCH	1.3333333333
-#define TD_BROADEN	0.33
 #define TD_BEZIER_STEPS	40
 	
 	if (use_renderer == R_OLD) return;
-	znode_rdvertexf (data, dir);
-	znode_rdvertexf (data, ctrlpoints[0]);
+	znode_rdvertexf (data, end);
+	znode_rdvertexf (data, tip);
 	znode_rdcolor (data, &r, &g, &b);
-	
-	dir[0] -= ctrlpoints[0][0];
-	dir[1] -= ctrlpoints[0][1];
-	dir[2] -= ctrlpoints[0][2];
-	
-	/* Broaden the flare perpendicular to both its own axis (dir) and the
-	 * camera's viewing direction, so it stays roughly face-on to the
-	 * viewer instead of being pancake-thin from some angles (the "bit of
-	 * crap" the original author warned about). Falls back to the old
-	 * fixed in-plane perpendicular if degenerate (dir parallel to the
-	 * view axis). */
-	{
-		float view_axis[3], len_dir, len_ppd;
+	width = znode_rdlong (data) * -end[2] / 256.0f;
+	if (tip[2] >= -1.0f || end[2] >= -1.0f) return;
 
-		get_view_axis (view_axis);
-		cross3 (dir, view_axis, ppd);
-		len_ppd = sqrt (ppd[0]*ppd[0] + ppd[1]*ppd[1] + ppd[2]*ppd[2]);
-		len_dir = sqrt (dir[0]*dir[0] + dir[1]*dir[1] + dir[2]*dir[2]);
-		if (len_ppd > 0.0001f * (len_dir + 1.0f)) {
-			float scale = len_dir / len_ppd;
-			ppd[0] *= scale;
-			ppd[1] *= scale;
-			ppd[2] *= scale;
-		} else {
-			ppd[0] = -dir[1];
-			ppd[1] = dir[0];
-			ppd[2] = dir[2];
-		}
-	}
+	tip[0] *= end[2] / tip[2];
+	tip[1] *= end[2] / tip[2];
+	dx = end[0] - tip[0];
+	dy = end[1] - tip[1];
+	len = sqrtf (dx*dx + dy*dy);
+	if (len < 1.0f) return;
+	along = (len/3.0f + width/16.0f) / len;
+	across = width/2.0f / len;
 
-	//h = sqrt (dir[0]*dir[0] + dir[1]*dir[1] + dir[2]*dir[2]);
-	
-	ctrlpoints[1][0] = ctrlpoints[0][0] + TD_STRETCH*dir[0] + TD_BROADEN*ppd[0];
-	ctrlpoints[1][1] = ctrlpoints[0][1] + TD_STRETCH*dir[1] + TD_BROADEN*ppd[1];
-	ctrlpoints[1][2] = ctrlpoints[0][2] + dir[2];
-	
-	ctrlpoints[2][0] = ctrlpoints[0][0] + TD_STRETCH*dir[0] - TD_BROADEN*ppd[0];
-	ctrlpoints[2][1] = ctrlpoints[0][1] + TD_STRETCH*dir[1] - TD_BROADEN*ppd[1];
-	ctrlpoints[2][2] = ctrlpoints[0][2] + dir[2];
-	
-	ctrlpoints[3][0] = ctrlpoints[0][0];
-	ctrlpoints[3][1] = ctrlpoints[0][1];
-	ctrlpoints[3][2] = ctrlpoints[0][2];
+	for (i=0; i<4; i++) ctrlpoints[i][2] = end[2];
+	ctrlpoints[0][0] = ctrlpoints[3][0] = tip[0];
+	ctrlpoints[0][1] = ctrlpoints[3][1] = tip[1];
+	ctrlpoints[1][0] = end[0] + along*dx - across*dy;
+	ctrlpoints[1][1] = end[1] + along*dy + across*dx;
+	ctrlpoints[2][0] = end[0] + along*dx + across*dy;
+	ctrlpoints[2][1] = end[1] + along*dy - across*dx;
 
 	delta = 1.0f/TD_BEZIER_STEPS;
 	glColor3ub (r, g, b);
@@ -2171,6 +2158,62 @@ void Nu_DrawCircle (void **data)
 	billboard_end ();
 }
 
+/* A sphere with a dark side: a disc, and the part of it that is lit, up to
+ * half an ellipse. See l3a6c8 in fe2.s. */
+void Nu_PutSphere ()
+{
+	int a6 = GetReg (REG_A6);
+
+	if (use_renderer == R_OLD) return;
+	znode_wrlong (NU_SPHERE);
+	znode_wrlong (GetReg (REG_D2) & 0xffff);
+	znode_wrvertex (GetReg (REG_A0)+4);
+	znode_wrcolor (GetReg (REG_D6));
+	znode_wrcolor (GetReg (REG_D6) + STMemory_ReadWord (a6 - 98));
+	znode_wrlightsource (a6 - 198);
+}
+void Nu_DrawSphere (void **data)
+{
+#define SPHERE_STEPS	32
+	int v1[3], r, g, b, i;
+	float light[3], radius, len, k;
+
+	/* on screen: 1/256 of the distance is a pixel of the ST */
+	radius = znode_rdlong (data) / 256.0f;
+	znode_rdvertex (data, v1);
+	radius *= -v1[2];
+
+	billboard_begin (v1[0], v1[1], v1[2]);
+
+	znode_rdcolor (data, &r, &g, &b);
+	glColor3ub (r, g, b);
+	gluDisk (qobj, 0.0, radius, SPHERE_STEPS*2, 1);
+
+	znode_rdcolor (data, &r, &g, &b);
+	/* towards the light, z towards the viewer */
+	znode_rdvertexf (data, light);
+	k = light[2] / 32767.0f;
+	if (k > 1.0f) k = 1.0f;
+	if (k < -1.0f) k = -1.0f;
+	len = sqrtf (light[0]*light[0] + light[1]*light[1]);
+	if (len < 1.0f) { light[0] = len = 1.0f; light[1] = 0; }
+	light[0] /= len;
+	light[1] /= len;
+
+	glColor3ub (r, g, b);
+	glBegin (use_renderer == R_GLWIRE ? GL_LINE_STRIP : GL_TRIANGLE_STRIP);
+	for (i = 0; i <= SPHERE_STEPS; i++) {
+		float across = radius * cosf (i * M_PI / SPHERE_STEPS);
+		float along = radius * sinf (i * M_PI / SPHERE_STEPS);
+		if (use_renderer != R_GLWIRE)
+			glVertex2f (along*light[0] - across*light[1], along*light[1] + across*light[0]);
+		along *= -k;
+		glVertex2f (along*light[0] - across*light[1], along*light[1] + across*light[0]);
+	}
+	glEnd ();
+	billboard_end ();
+}
+
 /* life is so strange */
 void Nu_PutCylinder ()
 {
@@ -2186,6 +2229,10 @@ void Nu_PutCylinder ()
 	znode_wrlong (GetReg (REG_D1));
 	znode_wrlong (GetReg (REG_D5));
 	znode_wrlong (GetReg (REG_D4));
+	/* Which ends are closed: -145(a6) and -143(a6), bit 7. (a4 is
+	 * -198(a6).) */
+	znode_wrlong ((STMemory_ReadByte (GetReg (REG_A4)+53) & 0x80 ? 1 : 0) |
+			(STMemory_ReadByte (GetReg (REG_A4)+55) & 0x80 ? 2 : 0));
 }
 void Nu_DrawCylinder (void **data)
 {
@@ -2193,7 +2240,7 @@ void Nu_DrawCylinder (void **data)
 	int v1[3], v2[3];
 	float vdiff[3];
 	int rad1, rad2;
-	int light_col, obj_col, extra_col;
+	int light_col, obj_col, extra_col, end1_col, end2_col, closed;
 	float h;
 
 	znode_rdvertexf (data, light_vec);
@@ -2213,6 +2260,11 @@ void Nu_DrawCylinder (void **data)
 	rad1 = znode_rdlong (data) & 0xffff;
 	rad2 = znode_rdlong (data) & 0xffff;
 	
+	end1_col = znode_rdlong (data);
+	end2_col = znode_rdlong (data);
+	closed = znode_rdlong (data);
+	if (h < 1.0f) return;
+
 	glShadeModel (GL_SMOOTH);
 	
 	glPushMatrix ();
@@ -2220,16 +2272,30 @@ void Nu_DrawCylinder (void **data)
 	glRotatef (-RAD_2_DEG * (atan2 (vdiff[2], vdiff[0]) - M_PI/2), 0.0f, 1.0f, 0.0f);
 	glRotatef (-RAD_2_DEG * asin (vdiff[1]/h), 1.0f, 0.0f, 0.0f);
 #define CYLINDER_POOP	20
-	
-	lighting_on (light_vec, light_col, extra_col, znode_rdlong (data));
-	gluDisk (qobj, 0.0, rad1, CYLINDER_POOP, 1);
-	glTranslatef (0, 0, h);
-	
-	lighting_on (light_vec, light_col, extra_col, znode_rdlong (data));
-	gluDisk (qobj, 0.0, rad2, CYLINDER_POOP, 1);
-	glTranslatef (0, 0, -h);
-	
+
 	glEnable (GL_CULL_FACE);
+	if (closed != 3) {
+		/* the inside, seen through an open end: in the shade */
+		glCullFace (GL_FRONT);
+		lighting_on (light_vec, light_col, extra_col, obj_col | 1<<8);
+		gluCylinder (qobj, rad1, rad2, h, CYLINDER_POOP, 1);
+		glCullFace (GL_BACK);
+	}
+	if (closed & 1) {
+		/* this end faces the other way */
+		glPushMatrix ();
+		glRotatef (180.0f, 1.0f, 0.0f, 0.0f);
+		lighting_on (light_vec, light_col, extra_col, end1_col);
+		gluDisk (qobj, 0.0, rad1, CYLINDER_POOP, 1);
+		glPopMatrix ();
+	}
+	if (closed & 2) {
+		glPushMatrix ();
+		glTranslatef (0, 0, h);
+		lighting_on (light_vec, light_col, extra_col, end2_col);
+		gluDisk (qobj, 0.0, rad2, CYLINDER_POOP, 1);
+		glPopMatrix ();
+	}
 	lighting_on (light_vec, light_col, extra_col, obj_col);
 	gluCylinder (qobj, rad1, rad2, h, CYLINDER_POOP, 1);
 	glDisable (GL_CULL_FACE);
@@ -2239,63 +2305,67 @@ void Nu_DrawCylinder (void **data)
 }
 
 /*
- * NU_OVALTHINGY is used by the 68k code to draw planet rings (see
- * fe2.s: L3d648_PutPlanetRings / L3b9aa_FilledOvalThingy /
- * L37fb2_ProjectOvalXYZ, and the "gas giant ring colours" comment
- * nearby). The hostcall never passes an actual colour register, so
- * previously this always drew a solid black filled disc. We now draw
- * a translucent, neutral-tinted *annulus* (hollow in the middle, like
- * a real ring) instead.
- *
- * (d, e) are BAM-style angles (32768 = half turn) used to orient the
- * ring's tilt, matching the angle convention used elsewhere in this
- * file. (f) looked like a third rotation in the same family, but a
- * flat, uniformly coloured, rotationally-symmetric ring is invariant
- * under rotation around its own normal, so it has no visible effect
- * here and is intentionally not applied. If this still looks wrong
- * in-game, the sign/axis of (d, e) is the first thing to try flipping.
+ * A disc in a complex shape (fe2.s L3b9aa_FilledOvalThingy): one more
+ * contour of it, painted in its colour, or a hole. Given its centre, the
+ * vector it faces and its radius.
  */
 void Nu_PutOval ()
 {
 	if (use_renderer == R_OLD) return;
+	if (do_start_complex) { put_complex_start_4real (); do_start_complex = FALSE; }
 	znode_wrlong (NU_OVALTHINGY);
 	znode_wrvertex (GetReg (REG_A0)+4);
-	
-	znode_wrlong (GetReg (REG_D3));
-	znode_wrlong (GetReg (REG_D4));
-	znode_wrlong (GetReg (REG_D5));
-
-	znode_wrlong (GetReg (REG_D6));
+	znode_wrlong ((short) GetReg (REG_D3));
+	znode_wrlong ((short) GetReg (REG_D4));
+	znode_wrlong (-(short) GetReg (REG_D5));
+	znode_wrlong (GetReg (REG_D6) & 0xffff);
 }
 void Nu_DrawOval (void **data)
 {
-	int v1[3];
-	int rad;
-	short d, e, f;
+#define OVAL_STEPS	32
+	GLdouble centre[3], v[3];
+	float normal[3], axis[3] = { 0, 0, 0 }, a[3], b[3], la, lb;
+	int rad, i, k;
 
-	znode_rdvertex (data, v1);
+	znode_rdvertexd (data, centre);
+	znode_rdvertexf (data, normal);
+	rad = znode_rdlong (data);
 
-	d = (short) znode_rdlong (data);
-	e = (short) znode_rdlong (data);
-	f = (short) znode_rdlong (data);
-	(void) f;
-	rad = (short) znode_rdlong (data);
+	/* two axes across the normal: start from the one it is furthest from */
+	k = fabsf (normal[0]) < fabsf (normal[1]) ? 0 : 1;
+	if (fabsf (normal[2]) < fabsf (normal[k])) k = 2;
+	axis[k] = 1;
+	cross3 (normal, axis, a);
+	cross3 (normal, a, b);
+	la = sqrtf (a[0]*a[0] + a[1]*a[1] + a[2]*a[2]);
+	lb = sqrtf (b[0]*b[0] + b[1]*b[1] + b[2]*b[2]);
+	if (la == 0 || lb == 0) return;
 
-	/* No colour data is available for this primitive; use a neutral,
-	 * slightly translucent tint typical of planetary rings instead of
-	 * the previous solid black. */
-	glEnable (GL_BLEND);
-	glColor4ub (200, 190, 170, 160);
-
-	glPushMatrix ();
-	glTranslatef (v1[0], v1[1], v1[2]);
-	glRotatef (180.0f * (d / 32768.0f), 0.0f, 1.0f, 0.0f);
-	glRotatef (180.0f * (e / 32768.0f), 1.0f, 0.0f, 0.0f);
-	/* Hollow annulus (not a filled disc): a ring should not cover the
-	 * body it surrounds. */
-	gluDisk (qobj, rad * 0.6, rad, 48, 1);
-	glPopMatrix ();
-	glDisable (GL_BLEND);
+	if (use_renderer == R_GL) {
+		flush_contour ();
+		gluTessEndContour (tobj);
+		gluTessBeginContour (tobj);
+	} else {
+		glEnd ();
+		glBegin (GL_LINE_LOOP);
+	}
+	for (i = 0; i < OVAL_STEPS; i++) {
+		float c = rad * cosf (i * 2*M_PI/OVAL_STEPS) / la;
+		float d = rad * sinf (i * 2*M_PI/OVAL_STEPS) / lb;
+		for (k = 0; k < 3; k++) v[k] = centre[k] + c*a[k] + d*b[k];
+		if (use_renderer == R_GL) push_contour_vertex (v);
+		else glVertex3dv (v);
+	}
+	/* on to the next contour, if any */
+	if (use_renderer == R_GL) {
+		flush_contour ();
+		gluTessEndContour (tobj);
+		gluTessBeginContour (tobj);
+	} else {
+		glEnd ();
+		glBegin (GL_LINE_STRIP);
+		tess_vpos = 0;
+	}
 }
 
 void Nu_PutBlob ()
@@ -2460,7 +2530,8 @@ NU_DRAWFUNC nu_drawfuncs[NU_MAX] = {
 	&Nu_DrawPoint,
 	&Nu_Draw2DLine,
 	NULL,	/* NU_SUBTREE, see Nu_DrawPrimitive */
-	&Nu_DrawAtmosphere
+	&Nu_DrawAtmosphere,
+	&Nu_DrawSphere
 };
 
 /*
@@ -2480,8 +2551,8 @@ const char *Nu_PrimName (int type)
 	static const char *names[NU_MAX] = {
 		"-", "triangle", "quad", "line", "bezier line", "teardrop",
 		"-", "complex shape", "-", "-", "-", "twinkly circle", "planet",
-		"circle", "cylinder", "blob", "oval", "point", "2D line", "-",
-		"atmosphere"
+		"circle", "cylinder", "blob", "-", "point", "2D line", "-",
+		"atmosphere", "sphere"
 	};
 	return type > 0 && type < NU_MAX && names[type] ? names[type] : "-";
 }
@@ -2489,7 +2560,8 @@ const char *Nu_PrimName (int type)
 static int is_whole_primitive (int fnum)
 {
 	return fnum != NU_COMPLEX_SNEXT && fnum != NU_COMPLEX_END &&
-		fnum != NU_COMPLEX_INNER && fnum != NU_COMPLEX_BEZIER;
+		fnum != NU_COMPLEX_INNER && fnum != NU_COMPLEX_BEZIER &&
+		fnum != NU_OVALTHINGY;
 }
 
 static void Nu_DrawPrimitive (void *data)

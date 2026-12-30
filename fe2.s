@@ -65,6 +65,7 @@ Nu_Draw2DLine		equ	$79
 Nu_ComplexAbort		equ	$7a
 Nu_ZTreePush		equ	$7b
 Nu_ZTreePop		equ	$7c
+Nu_PutSphere		equ	$7d
 
 * don't change. it won't work yet.
 SCR_W			equ	320
@@ -12760,6 +12761,8 @@ L3a68c:
 		blt.w	l3a922
 		cmp.w	#$7d00,d5
 		bgt.w	l3a90e
+		* here, as a0 is lost below
+		move.l	a0,vertex_a0
 		movem.w	d0-1,-(a7)
 		movea.l	L385c8_primitives_end,a1
 		tst.w	L385e4_3dview_word1
@@ -12792,12 +12795,13 @@ L3a68c:
 		lsr.l	d5,d4
 		beq.s	l3a72c
 	l3a752:	
-		move.l	a0,vertex_a0
 		hcall	#Nu_InsertZNode
 		bsr.w	L38594_InsertIntoZTree
 	l3a756:	
 		move.l	vertex_a0,a0
-		hcall	#Nu_PutCircle
+		* radius d2, colour d6, more on the lit side -98(a6),
+		* light -198(a6)
+		hcall	#Nu_PutSphere
 		
 		lea	82(a1),a0
 		move.l	a0,L385c8_primitives_end
