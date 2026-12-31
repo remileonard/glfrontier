@@ -219,6 +219,7 @@ static void end_frame ()
 #define STACK_USED	0x2000	/* below them, by the models */
 #define OBJ_VARS	114	/* words the models read: animations, gear... */
 #define NUM_VARS	32
+#define OBJ_NAME	246
 
 static struct {
 	int model;
@@ -256,6 +257,13 @@ static double model_radius (int model)
 	int e = model_word (model, 5) + model_word (model, 6);
 	/* some are lights with no size to speak of */
 	return ldexp ((u16) model_word (model, 7), e > 40 ? 10 : e);
+}
+
+/* what it looks like, without the rings and moons the above allows for */
+static double surface_radius (int model)
+{
+	int e = model_word (model, 5) + model_word (model, 6);
+	return e > 40 ? 0 : ldexp ((u16) model_word (model, 11), e - 8);
 }
 
 /* all those from 63 up to the first that is a building again */
@@ -314,15 +322,23 @@ static void wr64 (int low, int high, double v)
 	wrlong (high, (s32) (i >> 32));
 }
 
-/* Put the object in the 3D view, with the routine that shows everything in
+struct Placed {
+	int model;
+	u32 seed;
+	const char *name;	/* written on some, or NULL */
+	const int *vars;	/* or NULL */
+	/* From here, x right, y up, z ahead. Turn: the rows are x, y and z of
+	 * the view, the columns the axes of the model. */
+	double at[3], turn[3][3];
+	double light[3];	/* the way it goes */
+};
+
+/* Put a model in the 3D view, with the routine that shows everything in
  * flight: L390f2, given the object in a6 and who looks at it in a3. */
-static void put_object ()
+static void put_model (const struct Placed *w)
 {
 	/* the colours light adds to a surface, from facing the sun to away */
 	static const u16 tints[8] = { 0x777, 0x777, 0x666, 0x555, 0x444, 0x333, 0x222, 0x111 };
-	float cy = cosf (obj.yaw), sy = sinf (obj.yaw), cp = cosf (obj.pitch), sp = sinf (obj.pitch);
-	/* where the axes of the model go in the view: x right, y up, z ahead */
-	float m[3][3] = { { cy, sy*sp, sy*cp }, { 0, cp, -sp }, { -sy, cy*sp, cy*cp } };
 	int i, j, viewer = A(7) - OBJ_SIZE, o = viewer - OBJ_SIZE;
 
 	for (i = 0; i < OBJ_SIZE; i++) {
@@ -330,15 +346,19 @@ static void put_object ()
 		wrbyte (o + i, b);
 		wrbyte (viewer + i, b);
 	}
-	for (i = 0; i < NUM_VARS; i++) wrword (o + OBJ_VARS + 2*i, obj.vars[i]);
+	if (w->vars) for (i = 0; i < NUM_VARS; i++) wrword (o + OBJ_VARS + 2*i, w->vars[i]);
+	if (w->name) for (i = 0; i < 31; i++) {
+		wrbyte (o + OBJ_NAME + i, w->name[i]);
+		if (!w->name[i]) break;
+	}
 	for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) {
-		wrword (o + 6*i + 2*j, (int) (m[i][j] * 32512.0f));
+		wrword (o + 6*i + 2*j, (int) (w->turn[i][j] * 32512.0));
 		wrword (viewer + 6*i + 2*j, i == j ? 32512 : 0);
 	}
 	/* 64 bit positions, low halves first; both relative to the same thing */
 	for (i = 0; i < 3; i++) {
 		wr64 (viewer + 44 + 4*i, viewer + 56 + 4*i, 0);
-		wr64 (o + 44 + 4*i, o + 56 + 4*i, i == 2 ? model_radius (obj.model) * obj.distance : 0);
+		wr64 (o + 44 + 4*i, o + 56 + 4*i, w->at[i]);
 	}
 	for (i = 0; i < 2; i++) {
 		int p = i ? viewer : o;
@@ -347,13 +367,10 @@ static void put_object ()
 		wrword (p + 88, 0);
 		wrbyte (p + 93, 2 + i);
 	}
-	wrword (o + 90, 2*obj.model);
-	wrlong (o + 118, obj.seed);
+	wrword (o + 90, 2*w->model);
+	wrlong (o + 118, w->seed);
 
-	/* the way the light goes */
-	wrword (__DL60e2_lighting_vector, (int) (-32512.0f * sinf (obj.sun_yaw) * cosf (obj.sun_pitch)));
-	wrword (__DL60e2_lighting_vector + 2, (int) (-32512.0f * sinf (obj.sun_pitch)));
-	wrword (__DL60e2_lighting_vector + 4, (int) (32512.0f * cosf (obj.sun_yaw) * cosf (obj.sun_pitch)));
+	for (i = 0; i < 3; i++) wrword (__DL60e2_lighting_vector + 2*i, (int) (32512.0 * w->light[i]));
 	for (i = 0; i < 8; i++) wrword (__DL60f6_light_tint_table + 2*i, tints[i]);
 
 	/* what a part lacks is then the same every time: nothing */
@@ -362,6 +379,18 @@ static void put_object ()
 	A(3) = viewer;
 	call68k_with_a6 (__DL390f2, o);
 	A(7) = stack_top;
+}
+
+static void put_object ()
+{
+	double cy = cos (obj.yaw), sy = sin (obj.yaw), cp = cos (obj.pitch), sp = sin (obj.pitch);
+	struct Placed w = {
+		obj.model, obj.seed, NULL, obj.vars,
+		{ 0, 0, model_radius (obj.model) * obj.distance },
+		{ { cy, sy*sp, sy*cp }, { 0, cp, -sp }, { -sy, cy*sp, cy*cp } },
+		{ -sin (obj.sun_yaw) * cos (obj.sun_pitch), -sin (obj.sun_pitch), cos (obj.sun_yaw) * cos (obj.sun_pitch) }
+	};
+	put_model (&w);
 }
 
 static const char *renderer_name ()
@@ -795,6 +824,9 @@ struct Body {
 	 * whole turn). Not for starports, which are on the ground. */
 	double radius, period;
 	int phase, lean;
+	/* how it turns on itself: 2^(spin-1) times a day, 0 if not, and how
+	 * much its axis leans */
+	int spin, axis;
 	u32 speed;		/* turns a day, times 2^29 */
 };
 
@@ -804,9 +836,12 @@ static struct {
 	char name[32];
 	int list;		/* names rather than a picture */
 	int focus;		/* the body in the middle */
-	int real_scale;
-	double zoom;
+	/* where from: around it, and how far from its centre, in mm */
 	float yaw, tilt;
+	double distance;
+	/* on the way there: what is left of where it was seen from */
+	Uint32 left_at;
+	double from_distance, from_centre[3], from_view[3][3];
 	unsigned long long time; /* like the clock of the game: days, times 2^32 */
 	int running, speed;	/* of time */
 } sys;
@@ -846,7 +881,6 @@ static void load_system (int x, int y, int i)
 	int buf, k, o;
 
 	sys.n = sys.sel = sys.top = sys.focus = 0;
-	sys.zoom = 1;
 	get_name (x, y, i, sys.name);
 	A(7) = stack_top;
 	buf = A(7) = A(7) - BODY_SIZE*(MAX_BODIES+1);
@@ -876,6 +910,8 @@ static void load_system (int x, int y, int i)
 		b->period = rdfloat (o + 20);
 		b->speed = orbit_speed (o + 20);
 		b->lean = (s16) rdword (o + 30);
+		b->spin = rdbyte (o + 58);
+		b->axis = (s16) rdword (o + 62);
 		b->depth = b->parent >= 0 && b->parent < sys.n ? sys.body[b->parent].depth + 1 : 0;
 		sys.n++;
 	}
@@ -883,13 +919,13 @@ static void load_system (int x, int y, int i)
 
 static const char *const system_help[] = {
 	"Drag", "turn around",
-	"Wheel, + -", "zoom",
+	"Wheel, + -", "closer, further",
 	"Click, Up Down", "choose a body",
-	"Right Left", "to its moons, back",
-	"Enter", "look at it (or double click)",
+	"Right", "go to it (or double click)",
+	"Left", "step back",
+	"Enter", "look at its model",
 	"Space", "let time go by, or stop it",
 	"C V", "slower, faster",
-	"S", "real distances, or closed up",
 	"L", "list, or picture",
 	"Backspace", "back to 3200",
 	"P", "save a picture",
@@ -899,45 +935,57 @@ static const char *const system_help[] = {
 
 #define SYS_LINES	15
 #define AU		1.495979e14	/* mm */
+#define FLIGHT_TIME	1500		/* ms */
+/* pixels of the 320x200 screen for something as wide as it is far: 36.5
+ * degrees for the 168 lines, like the renderer */
+#define FOCAL		(84.0 / tan (36.5 * M_PI / 360.0))
 
-static const int sys_speeds[] = { 1, 5, 20, 100, 500, 2500 };	/* days a second */
+static const double sys_speeds[] = { 1/24.0, 0.25, 1, 5, 20, 100, 500, 2500 };	/* days a second */
 #define NUM_SPEEDS	((int) (sizeof (sys_speeds) / sizeof (sys_speeds[0])))
 
-static void reset_system_view ()
+/* Where everything is, worked out for each picture by place_bodies. In the
+ * system: from its centre, in mm, y being up. */
+static struct Shown {
+	double at[3], turn[3][3];	/* in the system */
+	double seen[3];			/* from here: x right, y up, z ahead */
+	double x, y, r;			/* on the 320x200 screen */
+	double orbit;			/* radius there, more or less */
+	int shown, hidden;		/* hidden behind another */
+} sys_at[MAX_BODIES+1];
+static double sys_view[3][3], sys_centre[3], sys_distance;
+
+static void apply (const double m[3][3], const double v[3], double out[3])
 {
-	sys.time = START_TIME;
-	sys.running = 0;
-	sys.speed = 2;
-	sys.yaw = 0;
-	sys.tilt = 0.9f;
-	sys.zoom = 1;
+	int i;
+	for (i = 0; i < 3; i++) out[i] = m[i][0]*v[0] + m[i][1]*v[1] + m[i][2]*v[2];
 }
 
-/* how it is shown: colour, and radius on the 320x200 screen */
-static void body_look (const struct Body *b, int *rgb, double *size)
+static void multiply (const double a[3][3], const double b[3][3], double out[3][3])
 {
-	static const struct { int rgb; double size; } looks[KIND_STAR/2] = {
-		{ 0x555, 0 }, { 0x987, 1.0 }, { 0x999, 1.5 }, { 0xa98, 1.7 },
-		{ 0xb85, 2.0 }, { 0xe72, 1.8 }, { 0xca6, 2.2 }, { 0xc95, 2.2 },
-		{ 0x9bb, 2.2 }, { 0xc63, 2.0 }, { 0x49e, 2.4 }, { 0x5b7, 2.4 },
-		{ 0xdc8, 2.4 }, { 0x7bd, 3.2 }, { 0xda7, 3.6 }, { 0xc97, 4.0 },
-		{ 0xb86, 4.4 }, { 0x844, 4.4 }
+	int i, j;
+	for (i = 0; i < 3; i++) for (j = 0; j < 3; j++)
+		out[i][j] = a[i][0]*b[0][j] + a[i][1]*b[1][j] + a[i][2]*b[2][j];
+}
+
+static double length (const double v[3]) { return sqrt (v[0]*v[0] + v[1]*v[1] + v[2]*v[2]); }
+
+static double body_radius (const struct Body *b)
+{
+	double r;
+	if (!b->kind || b->model >= num_models ()) return 0;
+	r = b->kind >= KIND_STATION ? 0 : surface_radius (b->model);
+	return r > 0 ? r : model_radius (b->model);
+}
+
+/* for those too far to be more than a dot */
+static int body_colour (const struct Body *b)
+{
+	static const int cols[KIND_STAR/2] = {
+		0x555, 0x987, 0x999, 0xa98, 0xb85, 0xe72, 0xca6, 0xc95, 0x9bb,
+		0xc63, 0x49e, 0x5b7, 0xdc8, 0x7bd, 0xda7, 0xc97, 0xb86, 0x844
 	};
-	if (b->kind >= KIND_STATION) { *rgb = 0x6df; *size = 0.9; }
-	else if (b->kind >= KIND_STAR) {
-		*rgb = star_colour (b->kind - KIND_STAR);
-		*size = b->kind == 0x32 ? 3.5 : b->kind == 0x34 || b->kind == 0x36 ||
-			b->kind == 0x3a || b->kind == 0x3c ? 9 : 6;
-	} else {
-		*rgb = looks[b->kind/2].rgb;
-		*size = looks[b->kind/2].size;
-	}
-}
-
-/* what a starport is on, or the body itself */
-static int in_space (int i)
-{
-	return sys.body[i].kind == KIND_STARPORT && sys.body[i].parent >= 0 ? sys.body[i].parent : i;
+	return b->kind >= KIND_STATION ? 0x6df : b->kind >= KIND_STAR ?
+		star_colour (b->kind - KIND_STAR) : cols[b->kind/2];
 }
 
 /* radius of the widest orbit around a body, 0 if nothing goes around it */
@@ -950,30 +998,33 @@ static double widest_orbit (int i)
 	return w;
 }
 
-/* What draw_system_picture worked out: position on the screen, the third
- * being the depth. Shown only if it can be told from its parent. */
-static struct Shown {
-	double x[3], orbit;
-	int shown;
-} sys_at[MAX_BODIES+1];
-
-/* a direction of the system, as seen: x and y on the screen, y down */
-static void sys_turn (const double v[3], double out[3])
+/* from how far to look at a body, or at all that goes around it */
+static double near_distance (int i)
 {
-	double c = cos (sys.yaw), s = sin (sys.yaw), z = v[2]*c - v[0]*s;
-	out[0] = v[0]*c + v[2]*s;
-	out[1] = -v[1]*cos (sys.tilt) - z*sin (sys.tilt);
-	out[2] = v[1]*sin (sys.tilt) - z*cos (sys.tilt);
+	/* the buildings are all in the middle of a starport */
+	return (sys.body[i].kind == KIND_STARPORT ? 0.2 : 4.2) * MAX (body_radius (&sys.body[i]), 1e3);
+}
+static double wide_distance (int i) { return MAX (near_distance (i), 3.4 * widest_orbit (i)); }
+
+static void reset_system_view ()
+{
+	sys.time = START_TIME;
+	sys.running = 0;
+	sys.speed = 2;
+	sys.yaw = 0;
+	sys.tilt = 0.9f;
+	sys.focus = 0;
+	sys.left_at = 0;
+	if (sys.n) sys.distance = wide_distance (0);
 }
 
-/* where a body is, a turn being 2 pi (L37b9a, from L459c0) */
+/* where a body is on its orbit, from its parent (L37b9a, from L459c0) */
 static void orbit_point (const struct Body *b, double angle, double out[3])
 {
-	double lean = b->lean * M_PI / 32768.0, v[3];
-	v[0] = -cos (lean) * sin (angle);
-	v[1] = sin (lean) * sin (angle);
-	v[2] = cos (angle);
-	sys_turn (v, out);
+	double lean = b->lean * M_PI / 32768.0;
+	out[0] = -b->radius * cos (lean) * sin (angle);
+	out[1] = b->radius * sin (lean) * sin (angle);
+	out[2] = b->radius * cos (angle);
 }
 
 static double orbit_angle (const struct Body *b)
@@ -984,168 +1035,356 @@ static double orbit_angle (const struct Body *b)
 	return (a + ((u32) b->phase << 16)) * (2 * M_PI / 4294967296.0);
 }
 
+/* the 68k makes the matrices: X and Y or X and Z angles */
+static void turn68k (s32 routine, int a, int b, double out[3][3])
+{
+	int i, m = stack_top - 64;
+	A(7) = m;
+	A(1) = m;
+	D(0) = a & 0xffff;
+	D(1) = b & 0xffff;
+	call68k (routine);
+	A(7) = stack_top;
+	for (i = 0; i < 9; i++) out[i/3][i%3] = (s16) rdword (m + 2*i) / 32768.0;
+}
+
+static void locate_body (int i)
+{
+	struct Body *b = &sys.body[i];
+	struct Shown *w = &sys_at[i], *parent = b->parent >= 0 ? &sys_at[b->parent] : NULL;
+	double from[3] = { 0, 0, 0 }, m[3][3];
+	int k;
+
+	if (b->kind == KIND_STARPORT && parent) {
+		/* On the ground, and turning with it (l46a10). Upwards there is
+		 * the second axis of the model. */
+		double up[3], r = body_radius (&sys.body[b->parent]);
+		turn68k (__DL37ab6_MakeRotXZMatrix, b->phase - 0x4000, b->lean, m);
+		multiply (parent->turn, m, w->turn);
+		for (k = 0; k < 3; k++) up[k] = w->turn[k][1];
+		for (k = 0; k < 3; k++) from[k] = r * up[k] / length (up);
+	} else {
+		int turned = b->spin ? (u32) sys.time << (b->spin - 1) >> 16 : 0;
+		if (b->kind >= KIND_STATION) turn68k (__DL379d6_MakeRotXYMatrix, turned, b->axis, w->turn);
+		else turn68k (__DL379d6_MakeRotXYMatrix, b->axis, turned, w->turn);
+		if (parent) orbit_point (b, orbit_angle (b), from);
+	}
+	for (k = 0; k < 3; k++) w->at[k] = from[k] + (parent ? parent->at[k] : 0);
+}
+
+/* the camera: around the body in the middle, or on its way there */
+static void place_camera ()
+{
+	double cy = cos (sys.yaw), sy = sin (sys.yaw), ct = cos (sys.tilt), st = sin (sys.tilt);
+	double v[3][3] = { { cy, 0, sy }, { -sy*st, ct, cy*st }, { -sy*ct, -st, cy*ct } };
+	const struct Shown *f = &sys_at[sys.focus];
+	Uint32 passed = SDL_GetTicks () - sys.left_at;
+	int i, k;
+
+	if (sys.body[sys.focus].kind == KIND_STARPORT) {
+		/* up is not the same everywhere on a planet */
+		double back[3][3], n[3][3];
+		for (i = 0; i < 3; i++) for (k = 0; k < 3; k++) back[i][k] = f->turn[k][i];
+		multiply (v, back, n);
+		memcpy (v, n, sizeof (v));
+	}
+	sys_distance = sys.distance;
+	memcpy (sys_centre, f->at, sizeof (sys_centre));
+	if (sys.left_at && passed < FLIGHT_TIME) {
+		double t = (double) passed / FLIGHT_TIME, d0 = sys.from_distance, d1 = sys.distance, left;
+		t = t*t*(3 - 2*t);
+		sys_distance = d0 * pow (d1/d0, t);
+		/* keep both in sight: move across as fast as it gets bigger */
+		left = MAX (d0, d1) > 1.5 * MIN (d0, d1) ? (sys_distance - d1) / (d0 - d1) : 1 - t;
+		for (k = 0; k < 3; k++) sys_centre[k] += sys.from_centre[k] * left;
+		for (i = 0; i < 3; i++) for (k = 0; k < 3; k++) v[i][k] = v[i][k]*t + sys.from_view[i][k]*(1-t);
+	} else sys.left_at = 0;
+	/* make it a rotation again */
+	{
+		double *x = v[0], *y = v[1], *z = v[2], dot, len = length (z);
+		if (len < 1e-3) { z[0] = z[1] = 0; z[2] = len = 1; }
+		for (k = 0; k < 3; k++) z[k] /= len;
+		dot = y[0]*z[0] + y[1]*z[1] + y[2]*z[2];
+		for (k = 0; k < 3; k++) y[k] -= dot * z[k];
+		len = length (y);
+		if (len < 1e-3) { y[0] = 1 - z[0]*z[0]; y[1] = -z[0]*z[1]; y[2] = -z[0]*z[2]; len = MAX (1e-6, length (y)); }
+		for (k = 0; k < 3; k++) y[k] /= len;
+		x[0] = y[1]*z[2] - y[2]*z[1];
+		x[1] = y[2]*z[0] - y[0]*z[2];
+		x[2] = y[0]*z[1] - y[1]*z[0];
+	}
+	memcpy (sys_view, v, sizeof (v));
+}
+
+static void see_point (const double at[3], double out[3])
+{
+	double v[3];
+	int k;
+	for (k = 0; k < 3; k++) v[k] = at[k] - sys_centre[k];
+	apply (sys_view, v, out);
+	out[2] += sys_distance;
+}
+
 static void place_bodies ()
 {
-	double widest = widest_orbit (sys.focus), px, p[3];
-	int i, k, rgb;
+	int i, k;
+
+	for (i = 0; i < sys.n; i++) locate_body (i);
+	place_camera ();
+	for (i = 0; i < sys.n; i++) {
+		struct Body *b = &sys.body[i];
+		struct Shown *w = &sys_at[i];
+
+		see_point (w->at, w->seen);
+		w->hidden = 0;
+		w->r = w->orbit = 0;
+		w->shown = w->seen[2] > 0;
+		if (!w->shown) continue;
+		w->x = 160 + FOCAL * w->seen[0] / w->seen[2];
+		w->y = 84 - FOCAL * w->seen[1] / w->seen[2];
+		w->r = FOCAL * body_radius (b) / w->seen[2];
+		if (b->parent >= 0) {
+			double z = MAX (sys_at[b->parent].seen[2], w->seen[2]);
+			w->orbit = FOCAL * (b->kind == KIND_STARPORT ? body_radius (&sys.body[b->parent]) : b->radius) / z;
+			/* too close to its parent to be told from it */
+			if (w->orbit < 2 && i != sys.focus && i != sys.sel) w->shown = 0;
+		}
+	}
+	for (i = 0; i < sys.n; i++) for (k = 0; k < sys.n; k++) {
+		struct Shown *w = &sys_at[i], *big = &sys_at[k];
+		if (i == k || !w->shown || big->seen[2] <= 0 || big->r < 2) continue;
+		if (sys.body[k].kind >= KIND_STATION) continue;
+		if (hypot (w->x - big->x, w->y - big->y) < big->r - 0.5 && w->seen[2] > big->seen[2]) w->hidden = 1;
+	}
+}
+
+/* what gives light to a body */
+static int star_of (int i)
+{
+	for (; i >= 0; i = sys.body[i].parent) {
+		if (sys.body[i].kind >= KIND_STAR && sys.body[i].kind < KIND_STATION) return i;
+		/* around several stars: the first */
+		if (!sys.body[i].kind) break;
+	}
+	if (i < 0) i = 0;
+	for (; i < sys.n; i++)
+		if (sys.body[i].kind >= KIND_STAR && sys.body[i].kind < KIND_STATION) return i;
+	return 0;
+}
+
+static void put_bodies ()
+{
+	int i, k;
 
 	for (i = 0; i < sys.n; i++) {
 		struct Body *b = &sys.body[i];
-		struct Shown *at = &sys_at[i], *from;
-		double size;
+		struct Shown *w = &sys_at[i];
+		struct Placed p = { b->model, b->seed, b->name, NULL };
+		double way[3], len;
 
-		at->shown = i == sys.focus;
-		at->orbit = 0;
-		if (at->shown) { at->x[0] = 160; at->x[1] = 84; at->x[2] = 0; }
-		if (i <= sys.focus || b->parent < 0 || b->kind == KIND_STARPORT || widest <= 0) continue;
-		from = &sys_at[b->parent];
-		if (!from->shown) continue;
-		/* Closed up, the planets near the Sun can be seen together with
-		 * the far ones, a hundred times further. */
-		px = b->radius / widest;
-		if (!sys.real_scale) px = pow (px, 0.4);
-		at->orbit = px *= 76.0 * sys.zoom;
-		body_look (&sys.body[b->parent], &rgb, &size);
-		if (px < (b->parent == sys.focus ? 1.0 : size + 1.0)) continue;
-		at->shown = 1;
-		orbit_point (b, orbit_angle (b), p);
-		for (k = 0; k < 3; k++) at->x[k] = from->x[k] + px * p[k];
+		if (!b->kind || b->model >= num_models ()) continue;
+		/* a starport is wider than its model says, and may be all around */
+		if (w->seen[2] + 3 * body_radius (b) <= 0) continue;
+		if (w->seen[2] > 0) {
+			if (w->r < 0.4) continue;
+			if (w->x + 3*w->r < -20 || w->x - 3*w->r > 340 || w->y + 3*w->r < -20 || w->y - 3*w->r > 190) continue;
+		}
+		memcpy (p.at, w->seen, sizeof (p.at));
+		multiply (sys_view, w->turn, p.turn);
+		for (k = 0; k < 3; k++) way[k] = w->at[k] - sys_at[star_of (i)].at[k];
+		len = length (way);
+		if (len > 0) for (k = 0; k < 3; k++) way[k] /= len;
+		else way[2] = 1;
+		apply (sys_view, way, p.light);
+		put_model (&p);
 	}
 }
 
-/* a ball lit from (lx, ly), or a star if there is nowhere it comes from */
-static void draw_ball (double x, double y, double r, int rgb, double lx, double ly)
+/* is a point of an orbit in front of something big enough to hide it? */
+static int in_front (const double p[3])
 {
-	float c[3] = { (rgb >> 8 & 15) / 15.0f, (rgb >> 4 & 15) / 15.0f, (rgb & 15) / 15.0f };
-	double len = sqrt (lx*lx + ly*ly);
+	double x = 160 + FOCAL * p[0] / p[2], y = 84 - FOCAL * p[1] / p[2];
 	int i;
-
-	glBegin (GL_TRIANGLE_FAN);
-	if (len > 0) glColor3f (c[0]*0.75f, c[1]*0.75f, c[2]*0.75f);
-	else glColor3f (0.5f + c[0]/2, 0.5f + c[1]/2, 0.5f + c[2]/2);
-	glVertex2d (x, y);
-	for (i = 0; i <= 32; i++) {
-		double dx = cos (i*M_PI/16), dy = sin (i*M_PI/16);
-		float l = len > 0 ? 0.6 + 0.45 * (dx*lx + dy*ly) / len : 1;
-		glColor3f (c[0]*l, c[1]*l, c[2]*l);
-		glVertex2d (x + r*dx, y + r*dy);
+	/* not where it goes through the body itself */
+	for (i = 0; i < sys.n; i++) {
+		struct Shown *w = &sys_at[i];
+		double v[3] = { p[0] - w->seen[0], p[1] - w->seen[1], p[2] - w->seen[2] };
+		if (length (v) < body_radius (&sys.body[i])) return 0;
 	}
-	glEnd ();
+	for (i = 0; i < sys.n; i++) {
+		struct Shown *w = &sys_at[i];
+		if (w->seen[2] > p[2] && w->r > 1 && hypot (x - w->x, y - w->y) < w->r + 2) return 1;
+	}
+	return 0;
 }
 
-static int nearer (const void *a, const void *b)
+static void begin_drawing ()
 {
-	double za = sys_at[*(const int *) a].x[2], zb = sys_at[*(const int *) b].x[2];
-	return za < zb ? -1 : za > zb;
+	glViewport (screen_x, screen_y + 32*screen_h/200, screen_w, screen_h - 32*screen_h/200);
+	glMatrixMode (GL_PROJECTION);
+	glPushMatrix ();
+	glLoadIdentity ();
+	glOrtho (0, 320, 168, 0, -1, 1);
+	glMatrixMode (GL_MODELVIEW);
+	glPushMatrix ();
+	glLoadIdentity ();
+	glDisable (GL_LIGHTING);
+	glDisable (GL_TEXTURE_2D);
+	glDisable (GL_CULL_FACE);
+	glDisable (GL_DEPTH_TEST);
+	glEnable (GL_BLEND);
+	glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+}
+
+static void end_drawing ()
+{
+	glDisable (GL_BLEND);
+	glMatrixMode (GL_PROJECTION);
+	glPopMatrix ();
+	glMatrixMode (GL_MODELVIEW);
+	glPopMatrix ();
+}
+
+/* The orbits: all of them before the bodies are painted, and then again what
+ * goes in front of these. */
+#define ORBIT_STEPS	120
+#define ORBIT_FINE	50
+
+static void draw_orbits (int front)
+{
+	int i, k, n, side;
+
+	glShadeModel (GL_SMOOTH);
+	glEnable (GL_LINE_SMOOTH);
+	glLineWidth (MAX (1.0f, screen_h / 500.0f));
+	for (i = 0; i < sys.n; i++) {
+		struct Body *b = &sys.body[i];
+		struct Shown *w = &sys_at[i];
+		const double step = 2 * M_PI / ORBIT_STEPS, *centre;
+		double angle, from, p[3], last[3];
+
+		if (b->parent < 0 || b->kind == KIND_STARPORT || b->radius <= 0) continue;
+		if (w->seen[2] > 0 && w->orbit < 2 && i != sys.sel) continue;
+		centre = sys_at[b->parent].at;
+		angle = orbit_angle (b);
+		/* Seen from next to the body, its orbit is a line that goes by:
+		 * the closer to it, the shorter the steps. */
+		for (side = -1; side <= 1; side += 2) for (n = 0, k = -ORBIT_FINE; k <= ORBIT_STEPS/2; k++, n++) {
+			double depth, a[4], c[2][3];
+			int m;
+			from = k < 1 ? step * pow (0.7, 1-k) : k * step;
+			if (k == -ORBIT_FINE) from = 0;
+			orbit_point (b, angle + side * from, p);
+			for (m = 0; m < 3; m++) p[m] += centre[m];
+			see_point (p, c[1]);
+			memcpy (c[0], last, sizeof (last));
+			memcpy (last, c[1], sizeof (last));
+			if (!n) continue;
+			/* cut what is behind us */
+			depth = sys_distance * 1e-3;
+			if (c[0][2] < depth && c[1][2] < depth) continue;
+			for (m = 0; m < 2; m++) if (c[m][2] < depth) {
+				double t = (depth - c[m][2]) / (c[!m][2] - c[m][2]);
+				c[m][0] += t * (c[!m][0] - c[m][0]);
+				c[m][1] += t * (c[!m][1] - c[m][1]);
+				c[m][2] = depth;
+			}
+			if (front && !in_front (c[1])) continue;
+			for (m = 0; m < 2; m++) {
+				/* paler at the back */
+				a[m] = (sys_at[b->parent].seen[2] - c[m][2]) / b->radius;
+				a[m] = (i == sys.sel ? 0.7 : 0.5) + 0.25 * MAX (-1, MIN (1, a[m]));
+			}
+			glBegin (GL_LINES);
+			for (m = 0; m < 2; m++) {
+				if (i == sys.sel) glColor4f (1.0f, 0.65f, 0.15f, a[m]);
+				else if (b->kind >= KIND_STATION) glColor4f (0.25f, 0.65f, 0.65f, a[m]);
+				else glColor4f (0.35f, 0.5f, 0.8f, a[m]);
+				glVertex2d (160 + FOCAL * c[m][0] / c[m][2], 84 - FOCAL * c[m][1] / c[m][2]);
+			}
+			glEnd ();
+		}
+	}
+	glDisable (GL_LINE_SMOOTH);
+	glLineWidth (1);
+}
+
+/* Most of the time a body is much less than a pixel: a dot says where it is.
+ * Its size means nothing. */
+static void draw_dots ()
+{
+	int i, k;
+
+	for (i = 0; i < sys.n; i++) {
+		struct Body *b = &sys.body[i];
+		struct Shown *w = &sys_at[i];
+		int c = body_colour (b);
+		double r = b->kind >= KIND_STATION ? 0.7 : b->kind >= KIND_STAR ? 1.6 : 1.0;
+
+		if (!w->shown || w->hidden || w->r >= r) continue;
+		glColor3f ((c >> 8 & 15) / 15.0f, (c >> 4 & 15) / 15.0f, (c & 15) / 15.0f);
+		if (!b->kind) {
+			/* nothing there, stars go around it */
+			glBegin (GL_LINES);
+			glVertex2d (w->x-2, w->y); glVertex2d (w->x+2, w->y);
+			glVertex2d (w->x, w->y-2); glVertex2d (w->x, w->y+2);
+			glEnd ();
+			continue;
+		}
+		glBegin (GL_POLYGON);
+		for (k = 0; k < 16; k++) glVertex2d (w->x + r*cos (k*M_PI/8), w->y + r*sin (k*M_PI/8));
+		glEnd ();
+	}
+}
+
+/* once the bodies are painted */
+static void draw_in_front ()
+{
+	struct Shown *w = &sys_at[sys.sel];
+	int k;
+
+	begin_drawing ();
+	draw_orbits (1);
+	draw_dots ();
+	if (w->shown && !w->hidden && w->r < 12) {
+		double r = MAX (w->r, 1.5) + 1.5;
+		glColor3f (1.0f, 0.65f, 0.15f);
+		glBegin (GL_LINE_LOOP);
+		for (k = 0; k < 32; k++) glVertex2d (w->x + r*cos (k*M_PI/16), w->y + r*sin (k*M_PI/16));
+		glEnd ();
+	}
+	end_drawing ();
 }
 
 /* the names, where there is room left */
 static void draw_names ()
 {
 	struct { double x, y, w; } used[MAX_BODIES];
-	int n = 0, pass, i, k, side, chosen = in_space (sys.sel);
+	int n = 0, pass, i, k, side;
 
-	/* the chosen one, then planets, then moons */
-	for (pass = 0; pass < 3; pass++) for (i = 0; i < sys.n; i++) {
+	/* the chosen one, the one in the middle, planets, then moons */
+	for (pass = 0; pass < 4; pass++) for (i = 0; i < sys.n; i++) {
 		struct Body *b = &sys.body[i];
-		struct Shown *at = &sys_at[i];
-		int near = i == sys.focus || b->parent == sys.focus, rgb;
-		double x = 0, y, w, size;
+		struct Shown *w = &sys_at[i];
+		int rank = i == sys.sel ? 0 : i == sys.focus ? 1 : b->depth <= 1 && b->kind < KIND_STATION ? 2 : 3;
+		double x = 0, y, wide, off = MAX (w->r, 1.5) + 2;
 
-		if (!at->shown || pass != (i == chosen ? 0 : near ? 1 : 2)) continue;
-		if (pass == 2 && at->orbit < 14) continue;
-		body_look (b, &rgb, &size);
-		y = at->x[1] - 4; w = 5.5 * strlen (b->name);
+		if (!w->shown || w->hidden || rank != pass) continue;
+		if (rank > 1 && b->parent >= 0 && w->orbit < 6) continue;
+		y = w->y - 4; wide = 5.5 * strlen (b->name);
 		if (y < 14 || y > 158) continue;
 		/* on its right, else on its left */
 		for (side = 0; side < 2; side++) {
-			x = side ? at->x[0] - size - 2 - w : at->x[0] + size + 2;
-			if (x < 0 || x + w > 318) continue;
+			x = side ? w->x - off - wide : w->x + off;
+			if (x < 0 || x + wide > 318) continue;
 			for (k = 0; k < n; k++)
-				if (x < used[k].x + used[k].w && used[k].x < x + w && fabs (y - used[k].y) < 8) break;
+				if (x < used[k].x + used[k].w && used[k].x < x + wide && fabs (y - used[k].y) < 8) break;
 			if (k == n) break;
 		}
 		if (side == 2) continue;
-		used[n].x = x; used[n].y = y; used[n++].w = w;
-		text (x, y, i == chosen ? ORANGE : near ? WHITE : GREY, "%s", b->name);
+		used[n].x = x; used[n].y = y; used[n++].w = wide;
+		text (x, y, rank == 0 ? ORANGE : b->kind >= KIND_STATION ? CYAN : rank == 3 ? GREY : WHITE, "%s", b->name);
 	}
-}
-
-static void draw_system_picture ()
-{
-	int order[MAX_BODIES], n = 0, i, k, rgb, chosen = in_space (sys.sel);
-	double p[3], size;
-
-	place_bodies ();
-	glMatrixMode (GL_PROJECTION);
-	glPushMatrix ();
-	glLoadIdentity ();
-	glOrtho (0, 320, 168, 0, -1, 1);
-	glClearColor (0, 0, 0.06f, 0);
-	glClear (GL_COLOR_BUFFER_BIT);
-	glShadeModel (GL_SMOOTH);
-	glEnable (GL_BLEND);
-	glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	glEnable (GL_LINE_SMOOTH);
-	glLineWidth (MAX (1.0f, screen_h / 500.0f));
-
-	for (i = 0; i < sys.n; i++) {
-		struct Shown *at = &sys_at[i];
-		const double *c;
-		if (!at->shown || i == sys.focus) continue;
-		order[n++] = i;
-		c = sys_at[sys.body[i].parent].x;
-		glBegin (GL_LINE_LOOP);
-		for (k = 0; k < 180; k++) {
-			orbit_point (&sys.body[i], k * M_PI/90, p);
-			/* paler at the back */
-			if (i == chosen) glColor4f (1.0f, 0.65f, 0.15f, 0.65f + 0.3f*p[2]);
-			else glColor4f (0.35f, 0.5f, 0.8f, (sys.body[i].parent == sys.focus ? 0.55f : 0.35f) + 0.25f*p[2]);
-			glVertex2d (c[0] + at->orbit*p[0], c[1] + at->orbit*p[1]);
-		}
-		glEnd ();
-	}
-	glDisable (GL_LINE_SMOOTH);
-	glLineWidth (1);
-
-	order[n++] = sys.focus;
-	qsort (order, n, sizeof (order[0]), nearer);
-	for (i = 0; i < n; i++) {
-		struct Body *b = &sys.body[order[i]];
-		double *x = sys_at[order[i]].x, lx = 0, ly = 0;
-		body_look (b, &rgb, &size);
-		if (order[i] == chosen) {
-			glColor3f (1.0f, 0.65f, 0.15f);
-			glBegin (GL_LINE_LOOP);
-			for (k = 0; k < 32; k++) glVertex2d (x[0] + (size+1.5)*cos (k*M_PI/16), x[1] + (size+1.5)*sin (k*M_PI/16));
-			glEnd ();
-		}
-		if (!b->kind) {
-			/* nothing there, stars go around it */
-			glColor3f (0.5f, 0.5f, 0.5f);
-			glBegin (GL_LINES);
-			glVertex2d (x[0]-2, x[1]); glVertex2d (x[0]+2, x[1]);
-			glVertex2d (x[0], x[1]-2); glVertex2d (x[0], x[1]+2);
-			glEnd ();
-			continue;
-		}
-		if (b->kind < KIND_STAR) {
-			/* the light comes from the star in the middle, or from
-			 * out of the picture: then as in the real place */
-			for (k = order[i]; sys.body[k].parent >= 0; k = sys.body[k].parent) {
-				orbit_point (&sys.body[k], orbit_angle (&sys.body[k]), p);
-				if (sys.body[sys.body[k].parent].kind >= KIND_STAR || !sys.body[sys.body[k].parent].kind) {
-					lx = -p[0]; ly = -p[1];
-					break;
-				}
-			}
-		}
-		draw_ball (x[0], x[1], size, rgb, lx, ly);
-	}
-	glDisable (GL_BLEND);
-	glPopMatrix ();
-	glMatrixMode (GL_MODELVIEW);
-	draw_names ();
 }
 
 /* the calendar of the game: a leap year every four */
@@ -1153,12 +1392,21 @@ static void draw_date ()
 {
 	static const char *const months = "JanFebMarAprMayJunJulAugSepOctNovDec";
 	static const int days[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-	int d = sys.time >> 32, y = d / 1461 * 4, m, len;
+	int d = sys.time >> 32, y = d / 1461 * 4, m, len, minutes = ((sys.time & 0xffffffff) * 1440) >> 32;
+	double speed = sys_speeds[sys.speed];
 
 	for (d %= 1461; d >= (len = y % 4 ? 365 : 366); d -= len) y++;
 	for (m = 0; d >= (len = days[m] + (m == 1 && y % 4 == 0)); m++) d -= len;
-	text (250, 3, sys.running ? CYAN : GREY, "%d %.3s %d", d+1, months + 3*m, y);
-	if (sys.running) text (250, 12, GREY, "%d days/s", sys_speeds[sys.speed]);
+	text (225, 3, sys.running ? CYAN : GREY, "%02d:%02d %d %.3s %d", minutes/60, minutes%60, d+1, months + 3*m, y);
+	if (sys.running && speed < 1) text (225, 12, GREY, "%.0f hours/s", speed * 24);
+	else if (sys.running) text (225, 12, GREY, "%.0f days/s", speed);
+}
+
+static void write_distance (char *out, int size, double mm)
+{
+	if (mm > AU/20) snprintf (out, size, "%.2f AU", mm / AU);
+	else if (mm > 1e7) snprintf (out, size, "%.0f km", mm / 1e6);
+	else snprintf (out, size, "%.0f m", mm / 1e3);
 }
 
 static void draw_orbit_facts (const struct Body *b)
@@ -1170,8 +1418,7 @@ static void draw_orbit_facts (const struct Body *b)
 		return;
 	}
 	if (b->parent < 0 || b->radius <= 0) return;
-	if (b->radius > AU/20) snprintf (far, sizeof (far), "%.2f AU", b->radius / AU);
-	else snprintf (far, sizeof (far), "%.0f km", b->radius / 1e6);
+	write_distance (far, sizeof (far), b->radius);
 	if (b->period > 2 * 365.25 * 86400) snprintf (time, sizeof (time), "%.1f years", b->period / (365.25 * 86400));
 	else if (b->period > 2 * 86400) snprintf (time, sizeof (time), "%.1f days", b->period / 86400);
 	else snprintf (time, sizeof (time), "%.1f hours", b->period / 3600);
@@ -1180,17 +1427,29 @@ static void draw_orbit_facts (const struct Body *b)
 
 static void draw_system ()
 {
-	int i;
+	int i, picture = !sys.list && !help, renderer = use_renderer, limit = debug_prim_limit;
 
 	if (sys.sel < sys.top) sys.top = sys.sel;
 	if (sys.sel >= sys.top + SYS_LINES) sys.top = sys.sel - SYS_LINES + 1;
 
+	/* the original renderer would paint over the orbits */
+	if (picture && use_renderer == R_OLD) use_renderer = R_GL;
+	debug_prim_limit = -1;
 	begin_frame ();
+	if (picture) {
+		place_bodies ();
+		put_bodies ();
+	}
 	begin_text ();
 	if (use_renderer == R_OLD) memset (LOGSCREEN2, 255, 320*200);
 	if (help) draw_help (system_help);
-	else if (!sys.list) {
-		draw_system_picture ();
+	else if (picture) {
+		glClearColor (0, 0, 0.06f, 0);
+		glClear (GL_COLOR_BUFFER_BIT);
+		begin_drawing ();
+		draw_orbits (0);
+		end_drawing ();
+		draw_names ();
 		draw_date ();
 	} else for (i = sys.top; i < sys.n && i < sys.top + SYS_LINES; i++) {
 		struct Body *b = &sys.body[i];
@@ -1198,8 +1457,13 @@ static void draw_system ()
 		text (4 + 8*b->depth, y, i == sys.sel ? ORANGE : WHITE, "%s", b->name);
 		text (130, y, i == sys.sel ? ORANGE : GREY, "%s", kind_name (b->kind));
 	}
-	if (sys.focus && !sys.list && !help) text (4, 3, GREEN, "%s: %s", sys.name, sys.body[sys.focus].name);
+	if (sys.focus && picture) text (4, 3, GREEN, "%s: %s", sys.name, sys.body[sys.focus].name);
 	else text (4, 3, GREEN, "%s", sys.name);
+	if (picture) {
+		char far[40];
+		write_distance (far, sizeof (far), sys_distance);
+		text (4, 12, GREY, "From %s", far);
+	}
 	if (sys.n) {
 		struct Body *b = &sys.body[sys.sel];
 		text (4, 171, GREEN, "%s", b->name);
@@ -1210,6 +1474,8 @@ static void draw_system ()
 	}
 	text (282, 189, GREY, "H: help");
 	end_frame ();
+	use_renderer = renderer;
+	debug_prim_limit = limit;
 }
 
 static void choose_body (int px, int py)
@@ -1217,37 +1483,58 @@ static void choose_body (int px, int py)
 	double best = 64.0;
 	int i;
 	for (i = 0; i < sys.n; i++) {
-		double dx = sys_at[i].x[0] - px, dy = sys_at[i].x[1] - py;
-		if (!sys_at[i].shown || dx*dx + dy*dy >= best) continue;
-		best = dx*dx + dy*dy;
+		struct Shown *w = &sys_at[i];
+		/* anywhere on it if it is big, but what is in front comes first */
+		double d = hypot (w->x - px, w->y - py);
+		if (!w->shown || w->hidden) continue;
+		d = d < w->r ? 7 : d - w->r;
+		if (d*d >= best) continue;
+		best = d*d;
 		sys.sel = i;
 	}
 }
 
+static double closest (int i)
+{
+	/* starports are all around their middle */
+	return body_radius (&sys.body[i]) * (sys.body[i].kind == KIND_STARPORT ? 0.1 : 1.05) + 1;
+}
+
 static void zoom_system (double by)
 {
-	sys.zoom = MAX (0.2, MIN (20000.0, sys.zoom * by));
+	sys.left_at = 0;
+	sys.distance = MAX (closest (sys.focus), MIN (1e18, sys.distance / by));
 }
 
-/* put another body in the middle, with what goes around it */
-static void focus_system (int i)
+/* fly to another body, or away from this one */
+static void go_to (int i, double distance)
 {
-	if (i < 0 || widest_orbit (i) <= 0) return;
+	int k;
+
+	place_bodies ();
+	for (k = 0; k < 3; k++) sys.from_centre[k] = sys_centre[k] - sys_at[i].at[k];
+	memcpy (sys.from_view, sys_view, sizeof (sys_view));
+	sys.from_distance = sys_distance;
+	sys.left_at = MAX (1, SDL_GetTicks ());
 	sys.focus = i;
-	sys.zoom = 1;
+	sys.distance = distance;
+	if (sys.body[i].kind == KIND_STARPORT) sys.tilt = 0.35f;
 }
 
-/* after choosing another: it must be somewhere around the one in the middle */
-static void follow_choice ()
+static void step_back ()
 {
-	int i, target = in_space (sys.sel);
-	for (i = target; i >= 0 && i != sys.focus; i = sys.body[i].parent);
-	if (i < 0) focus_system (0);
+	int parent = sys.body[sys.focus].parent;
+	if (sys.distance < 0.9 * wide_distance (sys.focus)) go_to (sys.focus, wide_distance (sys.focus));
+	else if (parent >= 0) {
+		sys.sel = sys.focus;
+		go_to (parent, sys.body[sys.focus].kind == KIND_STARPORT ? near_distance (parent) : wide_distance (parent));
+	}
 }
 
 /* ---- pictures -------------------------------------------------------- */
 
 static const char *shot_name;
+static int shot_wanted;
 static char message[300];
 
 static void save_shot ()
@@ -1255,7 +1542,7 @@ static void save_shot ()
 	SDL_Surface *s;
 	int y;
 
-	before_swap = NULL;
+	shot_wanted = 0;
 	s = SDL_CreateRGBSurfaceWithFormat (0, screen_w, screen_h, 24, SDL_PIXELFORMAT_RGB24);
 	if (!s) return;
 	glPixelStorei (GL_PACK_ALIGNMENT, 1);
@@ -1277,13 +1564,20 @@ static void next_shot ()
 		fclose (f);
 	}
 	shot_name = message;
-	before_swap = save_shot;
+	shot_wanted = 1;
 }
 
 /* ---- main ------------------------------------------------------------ */
 
 enum { GALAXY_VIEW, SYSTEM_VIEW, OBJECT_VIEW };
 static int view = GALAXY_VIEW, from_view = GALAXY_VIEW;
+
+/* called by the renderer, with the picture ready */
+static void finish_picture ()
+{
+	if (view == SYSTEM_VIEW && !sys.list && !help) draw_in_front ();
+	if (shot_wanted) save_shot ();
+}
 
 static void draw ()
 {
@@ -1298,7 +1592,10 @@ static void open_system ()
 {
 	if (map.sel >= sector_stars (map.sel_x, map.sel_y, NULL)) return;
 	load_system (map.sel_x, map.sel_y, map.sel);
-	if (sys.n) view = SYSTEM_VIEW;
+	sys.left_at = 0;
+	if (!sys.n) return;
+	sys.distance = wide_distance (0);
+	view = SYSTEM_VIEW;
 }
 
 static void open_body ()
@@ -1393,22 +1690,17 @@ static void object_key (SDL_Keysym *k)
 static void system_key (SDL_Keysym *k)
 {
 	switch (k->sym) {
-	case SDLK_UP: if (sys.sel) sys.sel--; follow_choice (); break;
-	case SDLK_DOWN: if (sys.sel < sys.n-1) sys.sel++; follow_choice (); break;
-	case SDLK_PAGEUP: sys.sel = MAX (0, sys.sel - SYS_LINES); follow_choice (); break;
-	case SDLK_PAGEDOWN: sys.sel = MIN (sys.n-1, sys.sel + SYS_LINES); follow_choice (); break;
-	case SDLK_RIGHT: focus_system (in_space (sys.sel)); break;
-	case SDLK_LEFT:
-		if (sys.body[sys.focus].parent < 0) break;
-		sys.sel = sys.focus;
-		focus_system (sys.body[sys.focus].parent);
-		break;
+	case SDLK_UP: if (sys.sel) sys.sel--; break;
+	case SDLK_DOWN: if (sys.sel < sys.n-1) sys.sel++; break;
+	case SDLK_PAGEUP: sys.sel = MAX (0, sys.sel - SYS_LINES); break;
+	case SDLK_PAGEDOWN: sys.sel = MIN (sys.n-1, sys.sel + SYS_LINES); break;
+	case SDLK_RIGHT: go_to (sys.sel, sys.body[sys.sel].kind ? near_distance (sys.sel) : wide_distance (sys.sel)); break;
+	case SDLK_LEFT: step_back (); break;
 	case SDLK_PLUS: case SDLK_EQUALS: case SDLK_KP_PLUS: zoom_system (1.3); break;
 	case SDLK_MINUS: case SDLK_KP_MINUS: zoom_system (1/1.3); break;
 	case SDLK_SPACE: sys.running = !sys.running; break;
 	case SDLK_c: sys.speed = MAX (0, sys.speed - 1); break;
 	case SDLK_v: sys.speed = MIN (NUM_SPEEDS - 1, sys.speed + 1); break;
-	case SDLK_s: sys.real_scale = !sys.real_scale; sys.zoom = 1; break;
 	case SDLK_l: sys.list = !sys.list; break;
 	case SDLK_BACKSPACE: reset_system_view (); break;
 	case SDLK_RETURN: open_body (); break;
@@ -1448,7 +1740,8 @@ static BOOL handle_event (SDL_Event *e)
 			map.y += e->motion.yrel * 200.0 / screen_h / map.scale;
 		} else if (view == SYSTEM_VIEW && e->motion.state) {
 			sys.yaw += e->motion.xrel * 3.0f / screen_h;
-			sys.tilt = MAX (0.0f, MIN (1.5708f, sys.tilt + e->motion.yrel * 3.0f / screen_h));
+			sys.tilt = MAX (sys.body[sys.focus].kind == KIND_STARPORT ? 0.02f : -1.5708f,
+					MIN (1.5708f, sys.tilt + e->motion.yrel * 3.0f / screen_h));
 		} else if (view == OBJECT_VIEW && e->motion.state & SDL_BUTTON_LMASK) {
 			obj.yaw -= e->motion.xrel * 3.0f / screen_h;
 			obj.pitch = MAX (-1.57f, MIN (1.57f, obj.pitch - e->motion.yrel * 3.0f / screen_h));
@@ -1470,7 +1763,7 @@ static BOOL handle_event (SDL_Event *e)
 		} else if (view == SYSTEM_VIEW && !sys.list) {
 			if (y >= 168 || help) break;
 			choose_body (x, y);
-			if (e->button.clicks == 2) open_body ();
+			if (e->button.clicks == 2) go_to (sys.sel, near_distance (sys.sel));
 		} else if (view == SYSTEM_VIEW && y >= 16 && y < 16 + 10*SYS_LINES) {
 			int i = sys.top + (y - 16) / 10;
 			if (i < sys.n) sys.sel = i;
@@ -1481,7 +1774,7 @@ static BOOL handle_event (SDL_Event *e)
 		SDL_GetMouseState (&x, &y);
 		if (view == GALAXY_VIEW) zoom_map (pow (1.2, e->wheel.y),
 				(x - screen_x) * 320.0 / screen_w, (y - screen_y) * 200.0 / screen_h);
-		else if (view == SYSTEM_VIEW && !sys.list) zoom_system (pow (1.15, e->wheel.y));
+		else if (view == SYSTEM_VIEW && !sys.list) zoom_system (pow (1.3, e->wheel.y));
 		else if (view == SYSTEM_VIEW) sys.sel = MAX (0, MIN (sys.n-1, sys.sel - e->wheel.y));
 		else zoom_object (pow (1.1, -e->wheel.y));
 		break;
@@ -1529,6 +1822,7 @@ static void usage ()
 		"Press H once started for the keys.\n\n"
 		"  --star NAME        start from this star system\n"
 		"  --system X,Y,N     look at the Nth system of sector X,Y (0,0,0 is the Sun)\n"
+		"  --goto NAME        then go to this planet, moon or station of it\n"
 		"  --model N          look at a 3D model\n"
 		"  --size W H         size of the window\n"
 		"  --renderer R       gl, wire or old\n"
@@ -1574,6 +1868,7 @@ int main (int argc, char *argv[])
 	boot ();
 	show_model (26);
 	reset_system_view ();
+	before_swap = finish_picture;
 
 	for (i = 1; i < argc; i++) {
 		a = argv[i];
@@ -1601,15 +1896,23 @@ int main (int argc, char *argv[])
 			if (!find_star (v)) { fprintf (stderr, "No star called %s around the Sun\n", v); return 1; }
 			i++;
 		}
+		else if (!strcmp (a, "--goto")) {
+			for (n = 0; n < sys.n && SDL_strcasecmp (sys.body[n].name, v); n++);
+			if (n == sys.n) { fprintf (stderr, "No %s in this system\n", v); return 1; }
+			sys.sel = n;
+			go_to (n, near_distance (n));
+			sys.left_at = 0;
+			i++;
+		}
 		else if (!strcmp (a, "--size")) i += 2;
 		else if (!strcmp (a, "--model")) { show_model (atoi (v)); view = OBJECT_VIEW; i++; }
 		else if (!strcmp (a, "--renderer")) {
 			use_renderer = !strcmp (v, "old") ? R_OLD : !strcmp (v, "wire") ? R_GLWIRE : R_GL;
 			i++;
 		}
-		else if (!strcmp (a, "--angle")) { obj.yaw = atof (v)*M_PI/180; obj.pitch = atof (w)*M_PI/180; i += 2; }
+		else if (!strcmp (a, "--angle")) { obj.yaw = atof (v)*M_PI/180; obj.pitch = atof (w)*M_PI/180; sys.yaw = obj.yaw; sys.tilt = obj.pitch; i += 2; }
 		else if (!strcmp (a, "--sun")) { obj.sun_yaw = atof (v)*M_PI/180; obj.sun_pitch = atof (w)*M_PI/180; i += 2; }
-		else if (!strcmp (a, "--distance")) { obj.distance = MAX (1.0005, atof (v)); i++; }
+		else if (!strcmp (a, "--distance")) { obj.distance = MAX (1.0005, atof (v)); sys.distance = MAX (1, body_radius (&sys.body[sys.focus])) * obj.distance; i++; }
 		else if (!strcmp (a, "--scale")) { map.scale = atof (v); i++; }
 		else if (!strcmp (a, "--seed")) { obj.seed = strtoul (v, NULL, 16); i++; }
 		else if (!strcmp (a, "--var")) { obj.vars[atoi (v) & (NUM_VARS-1)] = strtol (w, NULL, 0); i += 2; }
@@ -1623,7 +1926,7 @@ int main (int argc, char *argv[])
 	draw ();
 	if (shot) {
 		draw ();
-		before_swap = save_shot;
+		shot_wanted = 1;
 		draw ();
 		/* Not SDL_Quit: Mesa's software renderer sometimes hangs when
 		 * closed so soon, and this is made to be run from scripts. */

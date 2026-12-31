@@ -102,6 +102,6 @@ test the renderer (any model from any angle, OpenGL or original renderer,
 stopping after so many primitives, saving the picture):
 
 $ build/explorer --star Lave
-$ build/explorer --system 0,0,0
+$ build/explorer --system 0,0,0 --goto Earth
 $ build/explorer --bodies 0,0,0
 $ build/explorer --model 26 --renderer old --shot cobra.bmp
